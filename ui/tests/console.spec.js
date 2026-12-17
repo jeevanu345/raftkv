@@ -81,6 +81,39 @@ test('homepage shows the live cluster and writes through the leader', async ({ p
   await expect(page).toHaveURL(/\/signin\?next=\/console$/);
 });
 
+test('sidebar collapses, resizes from its edge and keeps the choice', async ({ page }) => {
+  await operator(page); await clusterApi(page); await page.goto('/console');
+  const rail = page.locator('.sidebar-rail');
+  const width = () => rail.evaluate(el => Math.round(el.getBoundingClientRect().width));
+  expect(await width()).toBe(248);
+  await expect.poll(() => page.locator('.sidebar').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect.poll(width).toBe(68);
+  await expect(page.getByRole('link', { name: 'Keyspace explorer', exact: true })).toBeVisible();
+  await page.keyboard.press('Control+b');
+  await expect.poll(width).toBe(248);
+  const handle = page.getByRole('separator', { name: 'Resize sidebar' });
+  const box = await handle.boundingBox();
+  await page.mouse.move(box.x + 5, 300); await page.mouse.down(); await page.mouse.move(box.x + 65, 300, { steps: 5 }); await page.mouse.up();
+  await expect.poll(width).toBe(308);
+  await handle.focus(); await page.keyboard.press('ArrowLeft');
+  await expect.poll(width).toBe(292);
+  await page.reload();
+  await expect.poll(width).toBe(292);
+  await page.getByRole('separator', { name: 'Resize sidebar' }).dblclick();
+  await expect.poll(width).toBe(248);
+});
+
+test('homepage switches appearance and the choice carries into the console', async ({ page }) => {
+  await clusterApi(page); await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Light appearance' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Dark appearance' })).toBeVisible();
+  await operator(page); await page.goto('/console');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
 test('keyboard command menu searches, navigates, and restores focus', async ({ page }) => {
   await operator(page); await clusterApi(page); await page.goto('/console');
   const trigger = page.locator('.workspace-search');

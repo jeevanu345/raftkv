@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Database, FileJson, Cable, Gauge, GitBranch, House, KeyRound, LogOut, Menu, Moon, Network, Pause, Play, Plus, RefreshCw, Search, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp, Database, FileJson, Cable, Gauge, GitBranch, House, KeyRound, LogOut, Menu, Network, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, RefreshCw, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { clusterSummary, counterRate, diagnosticReport, duration, loadMonitors, number, validateMonitor } from "./model.js";
 import { useCluster } from "./useCluster.js";
 import { time, relative, text, safeStore, download, Pill, Panel, Metric, Detail, Empty, CopyButton, Sparkline, Topology, NodeTable, EventList, CodeBlock } from "./components.jsx";
@@ -11,6 +11,19 @@ import Home from "./Home.jsx";
 import CommandMenu from "./CommandMenu.jsx";
 import { endpointLabel, isLocalDeployment } from "./env.js";
 import { Link } from "./router.jsx";
+import { Brand } from "./brand.jsx";
+import { ThemeToggle } from "./theme.jsx";
+
+// Sidebar width: drag the edge to resize, collapse to an icon rail.
+const RAIL = { key: "raftkv-sidebar-v1", min: 200, max: 360, collapsed: 68, snap: 150, step: 16 };
+function loadRail() {
+	try {
+		const saved = JSON.parse(localStorage.getItem(RAIL.key));
+		return { width: Number.isFinite(saved?.width) ? saved.width : null, collapsed: saved?.collapsed === true };
+	} catch { return { width: null, collapsed: false }; }
+}
+const railMax = () => Math.max(RAIL.min, Math.min(RAIL.max, Math.round(innerWidth * 0.4)));
+const clampRail = width => Math.round(Math.min(railMax(), Math.max(RAIL.min, width)));
 const PANES = [
 	{ id: "home", label: "Home", icon: House, description: "The cluster’s nodes, recent activity, and where to look next." },
 	{
@@ -67,6 +80,41 @@ function App({ user, onSignOut, theme, setTheme }) {
 	const [pane, setActivePane] = useState(readPane);
 	const [commandOpen, setCommandOpen] = useState(false);
 	const [mobileNav, setMobileNav] = useState(false);
+	const [rail, setRail] = useState(loadRail);
+	const [dragging, setDragging] = useState(false);
+	const railRef = useRef(null);
+	useEffect(() => { safeStore(RAIL.key, JSON.stringify(rail)); }, [rail]);
+	const toggleRail = useCallback(() => setRail(value => ({ ...value, collapsed: !value.collapsed })), []);
+	const railWidth = () => railRef.current?.getBoundingClientRect().width ?? RAIL.min;
+	const onResizeStart = event => {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		const handle = event.currentTarget;
+		handle.setPointerCapture(event.pointerId);
+		const startX = event.clientX, startWidth = railWidth();
+		setDragging(true);
+		const move = e => {
+			const width = startWidth + e.clientX - startX;
+			setRail(width < RAIL.snap ? value => ({ ...value, collapsed: true }) : { width: clampRail(width), collapsed: false });
+		};
+		const end = () => { setDragging(false); handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", end); handle.removeEventListener("pointercancel", end); };
+		handle.addEventListener("pointermove", move);
+		handle.addEventListener("pointerup", end);
+		handle.addEventListener("pointercancel", end);
+	};
+	const onResizeKey = event => {
+		const step = event.shiftKey ? RAIL.step * 3 : RAIL.step;
+		const current = rail.collapsed ? RAIL.collapsed : railWidth();
+		let next;
+		if (event.key === "ArrowLeft") next = rail.collapsed ? null : current - step < RAIL.min ? { ...rail, collapsed: true } : { width: clampRail(current - step), collapsed: false };
+		else if (event.key === "ArrowRight") next = rail.collapsed ? { width: rail.width ?? RAIL.min, collapsed: false } : { width: clampRail(current + step), collapsed: false };
+		else if (event.key === "Home") next = { ...rail, collapsed: true };
+		else if (event.key === "End") next = { width: railMax(), collapsed: false };
+		else if (event.key === "Enter" || event.key === " ") next = { ...rail, collapsed: !rail.collapsed };
+		else return;
+		event.preventDefault();
+		if (next) setRail(next);
+	};
 	const heading = useRef(null);
 	const previousPane = useRef(pane);
 	const setPane = (id) => {
@@ -78,6 +126,10 @@ function App({ user, onSignOut, theme, setTheme }) {
 	useEffect(() => {
 		const onHashChange = () => { setActivePane(readPane()); setMobileNav(false); };
 		const onKeyDown = event => {
+			if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "b" && !event.target.closest?.("input, textarea, select, [contenteditable]")) {
+				event.preventDefault();
+				toggleRail();
+			}
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
 				event.preventDefault();
 				setCommandOpen(value => !value);
@@ -146,38 +198,33 @@ function App({ user, onSignOut, theme, setTheme }) {
       content?.focus();
       content?.scrollIntoView({ block: "start" });
     }}>Skip to dashboard</a>
-    <div className={`sidebar-rail ${mobileNav ? "nav-open" : ""}`}>
+    <div ref={railRef} className={`sidebar-rail ${mobileNav ? "nav-open" : ""} ${rail.collapsed ? "collapsed" : ""} ${dragging ? "dragging" : ""}`} style={rail.width && !rail.collapsed ? { "--rail": `${rail.width}px` } : undefined}>
     <aside className={`sidebar ${mobileNav ? "nav-open" : ""}`}>
-      <Link className="brand" to="/" aria-label="RaftKV homepage">
-        <img src="/mark.svg" alt="" width="36" height="36" />
-        <div>
-          <strong>RaftKV</strong>
-          <span>Operator console</span>
-        </div>
-      </Link>
+      <div className="sidebar-head">
+        <Link className="brand" to="/" aria-label="RaftKV homepage"><Brand size="sidebar" /></Link>
+        <button className="icon-button rail-toggle" onClick={toggleRail} aria-label={rail.collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!rail.collapsed} aria-controls="workspace-navigation" data-label={`${rail.collapsed ? "Expand" : "Collapse"} sidebar · ⌘B`}>{rail.collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button>
+      </div>
       <button className="mobile-nav-toggle icon-button" aria-label={mobileNav ? "Close navigation" : "Open navigation"} aria-expanded={mobileNav} aria-controls="workspace-navigation" onClick={() => setMobileNav(value => !value)}>{mobileNav ? <X size={21} /> : <Menu size={21} />}</button>
-      <button className="workspace-search" aria-label="Find a tool" onClick={() => setCommandOpen(true)}><Search size={16} aria-hidden="true" /><span>Find a tool</span><kbd>⌘K</kbd></button>
+      <button className="workspace-search" aria-label="Find a tool" data-label="Find a tool · ⌘K" onClick={() => setCommandOpen(true)}><Search size={16} aria-hidden="true" /><span>Find a tool</span><kbd>⌘K</kbd></button>
       <nav id="workspace-navigation" aria-label="Dashboard panes">
-        {PANES.map(({ id, label, icon: Icon }) => <a href={`#${id}`} className={pane === id ? "active" : ""} key={id} onClick={() => setMobileNav(false)} aria-current={pane === id ? "page" : undefined}>
+        {PANES.map(({ id, label, icon: Icon }) => <a href={`#${id}`} className={pane === id ? "active" : ""} key={id} onClick={() => setMobileNav(false)} aria-current={pane === id ? "page" : undefined} aria-label={label} data-label={label}>
           <Icon size={17} aria-hidden="true" />
-          {label}
+          <span className="nav-label">{label}</span>
         </a>)}
       </nav>
       <div className="sidebar-bottom">
         <div className="sidebar-cluster">
-          <div className="sidebar-cluster-head"><span className={`status-dot ${summary.online.length ? "good" : "warn"}`} />{summary.online.length ? `${summary.online.length} of ${monitors.length} nodes reachable` : "No nodes reachable"}</div>
+          <div className="sidebar-cluster-head"><span className={`status-dot ${summary.online.length ? "good" : "warn"}`} /><span className="nav-label">{summary.online.length ? `${summary.online.length} of ${monitors.length} nodes reachable` : "No nodes reachable"}</span></div>
           {cluster.observations.length > 0 && <div className="sidebar-cluster-nodes" aria-hidden="true">
             {cluster.observations.map(node => <span key={node.id} className={`node-pip ${node.online ? node.status.role : "unavailable"}`} title={`Node ${node.id}: ${node.online ? node.status.role : "unreachable"}`}>{node.id}</span>)}
           </div>}
           {summary.leaders.length === 1 && <div className="sidebar-cluster-meta">Leader node {summary.leaders[0].id} · term {summary.leaders[0].status.term}</div>}
         </div>
-        <button className="theme-button" onClick={() => setTheme((t) => t === "dark" ? "light" : "dark")}>
-          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          {theme === "dark" ? "Light appearance" : "Dark appearance"}
-        </button>
+        <ThemeToggle theme={theme} setTheme={setTheme} />
         <div className="operator-profile"><span className="operator-avatar" aria-hidden="true">{user.username.charAt(0).toUpperCase()}</span><div><strong>{user.username}</strong><span>Stored as account:{user.username}</span></div><button className="icon-button" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={16} /></button></div>
       </div>
     </aside>
+    <div className="rail-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="workspace-navigation" aria-valuemin={RAIL.collapsed} aria-valuemax={RAIL.max} aria-valuenow={rail.collapsed ? RAIL.collapsed : rail.width ?? 248} tabIndex={0} title="Drag to resize · double-click to reset" onPointerDown={onResizeStart} onKeyDown={onResizeKey} onDoubleClick={() => setRail({ width: null, collapsed: false })} />
     </div>
     <div className="main-column">
       <header className="topbar">
@@ -593,10 +640,5 @@ function App({ user, onSignOut, theme, setTheme }) {
   </div>;
 }
 export default function Workspace({ account, theme, setTheme, onSignOut }) {
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    safeStore("raftkv-theme", theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
-  }, [theme]);
   return <App user={account} theme={theme} setTheme={setTheme} onSignOut={onSignOut} />;
 }

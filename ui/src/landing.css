@@ -326,3 +326,26 @@
 @media (max-width: 900px) {
   .lp .auth-main { grid-template-columns: 1fr; align-items: start; }
 }
+
+/* Header on small screens: one line, nothing cut off. */
+.lp-nav a, .lp-nav .lp-button { white-space: nowrap; }
+@media (max-width: 720px) {
+  .lp-nav { gap: 10px; }
+  .lp .brand-lockup { gap: 10px; }
+  .lp .brand-lockup img { width: 34px; height: 34px; border-radius: 9px; }
+  .lp .brand-word { font-size: 23px; }
+  .lp-nav .lp-button { padding: 0 13px; font-size: 14.5px; }
+  .lp-nav-auth { gap: 8px; }
+}
+@media (max-width: 420px) {
+  .lp-nav-auth .lp-nav-signin:not(:last-child) { display: none; }
+  .auth .lp-nav-signin .lp-nav-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .auth .lp-nav-signin { min-width: 40px; min-height: 40px; justify-content: center; }
+}
+@media (max-width: 980px) { .lp-nav nav { display: none; } }
+.lp-short { display: none; }
+@media (max-width: 360px) {
+  .lp-nav .lp-long { display: none; }
+  .lp-nav .lp-short { display: inline; }
+  .lp .brand-word { font-size: 21px; }
+}

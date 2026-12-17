@@ -5,6 +5,8 @@ import { createAccount, signIn, usernameError, USERNAME_HINT } from "./accounts.
 import { useLiveCluster } from "./live.js";
 import { ClusterFragment } from "./Landing.jsx";
 import "./landing.css";
+import { Brand } from "./brand.jsx";
+import { ThemeToggle } from "./theme.jsx";
 
 const COPY = {
 	signup: {
@@ -23,7 +25,7 @@ const COPY = {
 	},
 };
 
-export default function Auth({ mode, onSignedIn }) {
+export default function Auth({ mode, onSignedIn, theme, setTheme }) {
 	const params = new URLSearchParams(globalThis.location.search);
 	const created = mode === "signin" ? params.get("created") : null;
 	const copy = COPY[mode];
@@ -73,8 +75,8 @@ export default function Auth({ mode, onSignedIn }) {
 
 	return <div className="lp auth">
 		<header className="lp-nav">
-			<Link to="/" className="lp-brand" aria-label="RaftKV home"><img src="/mark.svg" alt="" width="28" height="28" />RaftKV</Link>
-			<Link to="/" className="lp-nav-signin"><ArrowLeft size={16} aria-hidden="true" />Homepage</Link>
+			<Link to="/" className="lp-brand" aria-label="RaftKV home"><Brand /></Link>
+			<span className="lp-nav-auth"><ThemeToggle theme={theme} setTheme={setTheme} variant="icon" /><Link to="/" className="lp-nav-signin"><ArrowLeft size={16} aria-hidden="true" /><span className="lp-nav-text">Homepage</span></Link></span>
 		</header>
 		<main className="auth-main">
 			<section className="auth-form-wrap" aria-labelledby="auth-title">

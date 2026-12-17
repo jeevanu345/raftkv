@@ -122,13 +122,59 @@ code, pre, kbd, .mono { font-family: var(--font-mono); font-size: .9em; font-var
 /* ---------- Shell ---------- */
 
 .app-shell { display: flex; min-height: 100vh; min-height: 100dvh; }
-.sidebar-rail { position: relative; z-index: 10; flex: 0 0 var(--rail); width: var(--rail); background: var(--sidebar); border-right: 1px solid var(--line); }
+.sidebar-rail { position: relative; z-index: 10; flex: 0 0 var(--rail); width: var(--rail); background: var(--sidebar); border-right: 1px solid var(--line); transition: flex-basis 260ms var(--ease-rail), width 260ms var(--ease-rail); }
+:root { --ease-rail: cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sidebar-rail.dragging { transition: none; }
+body:has(.sidebar-rail.dragging) { cursor: col-resize; user-select: none; }
+.nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 160ms ease; }
+
+/* Resize handle on the rail's edge: drag, arrow keys, Enter to collapse, double-click to reset. */
+.rail-resizer { position: absolute; top: 0; right: -5px; bottom: 0; z-index: 11; width: 10px; cursor: col-resize; touch-action: none; outline: none; }
+.rail-resizer::before { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: var(--accent); opacity: 0; transition: opacity 150ms ease 0ms; }
+.rail-resizer:hover::before { opacity: .55; transition-delay: 120ms; }
+.rail-resizer:focus-visible::before, .sidebar-rail.dragging .rail-resizer::before { opacity: 1; transition-delay: 0ms; }
+
+@media (min-width: 761px) {
+  .sidebar-rail.collapsed { --rail: 68px; }
+  .collapsed .sidebar { align-items: center; padding: 14px 10px 12px; overflow: visible; }
+  .collapsed .sidebar-head { flex-direction: column; gap: 10px; margin: 2px 0 16px; }
+  .collapsed .brand-word { opacity: 0; width: 0; overflow: hidden; }
+  .collapsed .brand-lockup { gap: 0; }
+  .collapsed .rail-toggle { margin-left: 0; }
+  .collapsed .workspace-search { justify-content: center; width: 40px; padding: 0; }
+  .collapsed .workspace-search span, .collapsed .workspace-search kbd { display: none; }
+  .collapsed .sidebar nav { justify-items: center; gap: 2px; }
+  .collapsed .sidebar nav a { justify-content: center; gap: 0; width: 40px; padding: 0; }
+  .collapsed .nav-label { opacity: 0; width: 0; }
+  .collapsed .sidebar-bottom { justify-items: center; width: 100%; }
+  .collapsed .sidebar-cluster { justify-items: center; gap: 7px; width: 44px; padding: 9px 4px; }
+  .collapsed .sidebar-cluster-head .status-dot { margin: 0; }
+  .collapsed .sidebar-cluster-nodes { flex-direction: column; align-items: center; }
+  .collapsed .sidebar-cluster-meta { display: none; }
+  .collapsed .theme-button { justify-content: center; gap: 0; width: 40px; padding: 0; }
+  .collapsed .operator-profile { flex-direction: column; gap: 8px; padding: 12px 0 0; }
+  .collapsed .operator-profile > div { display: none; }
+  /* Labels for the icon rail. */
+  .collapsed :is(.sidebar nav a, .workspace-search, .theme-button, .rail-toggle)[data-label] { position: relative; }
+  .collapsed :is(.sidebar nav a, .workspace-search, .theme-button, .rail-toggle)[data-label]::after {
+    content: attr(data-label); position: absolute; top: 50%; left: calc(100% + 12px); z-index: 30; padding: 6px 9px; border-radius: var(--r-sm);
+    background: var(--text); color: var(--bg); font-size: 12.5px; font-weight: 550; white-space: nowrap; pointer-events: none;
+    opacity: 0; transform: translate(-4px, -50%); transition: opacity 120ms ease, transform 120ms ease;
+  }
+  .collapsed :is(.sidebar nav a, .workspace-search, .theme-button, .rail-toggle)[data-label]:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(0, -50%); transition-delay: 80ms; }
+}
 .sidebar { position: sticky; top: 0; display: flex; flex-direction: column; width: 100%; height: 100vh; height: 100dvh; padding: 16px 12px 12px; overflow-y: auto; scrollbar-width: thin; }
 
-.brand { display: flex; align-items: center; gap: 10px; margin: 0 6px 18px; color: var(--text); text-decoration: none; }
-.brand img { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 30%); }
-.brand strong { display: block; font-size: 16px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
-.brand span { display: block; color: var(--faint); font-size: 12px; }
+/* Brand lockup: the mark beside a heavy, tightly tracked wordmark (the footer's RaftKV, smaller). */
+.brand-lockup { display: inline-flex; align-items: center; gap: 12px; color: var(--text); line-height: 1; }
+.brand-lockup img { flex: none; width: 40px; height: 40px; border-radius: 10px; }
+.brand-word { font-size: 27px; font-weight: 700; letter-spacing: -0.045em; white-space: nowrap; transition: opacity 160ms ease; }
+.brand-sidebar { gap: 11px; }
+.brand-sidebar img { width: 36px; height: 36px; border-radius: 9px; }
+.brand-sidebar .brand-word { font-size: 24px; }
+.sidebar-head { display: flex; align-items: center; gap: 6px; margin: 2px 2px 18px 4px; }
+.brand { display: flex; min-width: 0; color: var(--text); text-decoration: none; border-radius: var(--r-sm); }
+.rail-toggle { flex: none; margin-left: auto; }
 
 .workspace-search { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; margin-bottom: 14px; padding: 6px 8px 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--faint); font-size: 13px; box-shadow: var(--shadow-control); transition: border-color 150ms ease, color 150ms ease; }
 .workspace-search:hover { border-color: var(--line-strong); color: var(--muted); }
@@ -144,7 +190,8 @@ kbd { display: inline-flex; align-items: center; min-height: 20px; padding: 0 6p
 .sidebar nav a.active { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 .sidebar nav a.active svg { color: var(--accent); }
 
-.sidebar-bottom { display: grid; gap: 6px; margin-top: auto; padding-top: 20px; }
+.sidebar-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: auto; padding-top: 20px; }
+.sidebar-bottom > * { min-width: 0; }
 .sidebar-cluster { display: grid; gap: 9px; margin-bottom: 4px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--shadow-panel); }
 .sidebar-cluster-head { display: flex; align-items: center; font-size: 12.5px; font-weight: 550; }
 .sidebar-cluster-nodes { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -561,7 +608,10 @@ td > small.mono { color: var(--faint); }
   .app-shell { display: block; }
   .sidebar-rail { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar { position: relative; height: auto; padding: 12px 16px; overflow: visible; }
-  .sidebar .brand { width: fit-content; margin: 0; min-height: 40px; }
+  .sidebar-head { margin: 0; min-height: 40px; }
+  .rail-toggle, .rail-resizer { display: none; }
+  .sidebar .brand-word { font-size: 22px; }
+  .sidebar .brand-lockup img { width: 32px; height: 32px; border-radius: 8px; }
   .mobile-nav-toggle { display: inline-flex; position: absolute; top: 12px; right: 14px; width: 40px; height: 40px; border-color: var(--line); background: var(--panel); }
   .sidebar .workspace-search { display: none; }
   .sidebar nav { display: none; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 14px; }
@@ -628,6 +678,16 @@ td > small.mono { color: var(--faint); }
 @media (max-width: 380px) {
   .live-state { line-height: 1.3; }
 }
+
+/* Appearance switch. The new theme is revealed band by band (src/theme.jsx); the
+   default cross-fade is switched off so the bands stay crisp. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 2; }
+.theme-icon { display: inline-flex; animation: theme-icon-in 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes theme-icon-in { from { opacity: 0; transform: rotate(-120deg) scale(0.4); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+.theme-toggle-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; color: var(--muted); transition: background-color 150ms ease, color 150ms ease, transform 120ms ease; }
+.theme-toggle-icon:hover { background: var(--raised); color: var(--text); }
+.theme-toggle-icon:active { transform: scale(0.92); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

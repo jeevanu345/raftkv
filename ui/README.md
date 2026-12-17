@@ -6,7 +6,7 @@ The site has three parts: a public homepage at `/`, username accounts at `/signu
 
 On `localhost` the console shows loopback endpoints (`127.0.0.1:8080`) and local-cluster guidance. On any other host, such as raftkv.app, it shows the proxied `/nodes/<port>/api` endpoints and describes the live deployment.
 
-Home links to the existing cluster, node, keyspace, telemetry, architecture, and connection tools. Pages have bookmarkable URL fragments. Open the tool search with **⌘K** or **Ctrl+K**; use arrows, Enter, and Escape. Appearance and endpoint settings persist locally. Reduced-motion preferences are respected.
+Home links to the existing cluster, node, keyspace, telemetry, architecture, and connection tools. Pages have bookmarkable URL fragments. Open the tool search with **⌘K** or **Ctrl+K**; use arrows, Enter, and Escape. Collapse the sidebar to an icon rail with **⌘B** or **Ctrl+B**, or drag its edge to resize it; the width is kept in local storage. The homepage, account pages and console share one light/dark switch, animated with a View Transition that the reduced-motion setting turns off. Appearance and endpoint settings persist locally. Reduced-motion preferences are respected.
 
 Validation:
 

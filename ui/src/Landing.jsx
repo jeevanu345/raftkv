@@ -6,6 +6,8 @@ import { request } from "./useCluster.js";
 import { createAccount, USERNAME_HINT } from "./accounts.js";
 import { REPOSITORY_URL } from "./env.js";
 import "./landing.css";
+import { Brand } from "./brand.jsx";
+import { ThemeToggle } from "./theme.jsx";
 
 const repo = (path) => `${REPOSITORY_URL}/blob/main/${path}`;
 const fmt = (value) => (value == null ? "—" : Number(value).toLocaleString("en-US"));
@@ -261,7 +263,7 @@ function CtaForm() {
 	</section>;
 }
 
-export default function Landing({ account }) {
+export default function Landing({ account, theme, setTheme }) {
 	const live = useLiveCluster();
 	useReveal();
 	useEffect(() => { document.title = "RaftKV · Distributed key-value store in Rust"; }, []);
@@ -269,14 +271,15 @@ export default function Landing({ account }) {
 
 	return <div className="lp">
 		<header className="lp-nav">
-			<Link to="/" className="lp-brand" aria-label="RaftKV home"><img src="/mark.svg" alt="" width="28" height="28" />RaftKV</Link>
+			<Link to="/" className="lp-brand" aria-label="RaftKV home"><Brand /></Link>
 			<nav aria-label="Homepage">
 				<a href="#features">Features</a>
 				<a href="#console">Console</a>
 				<a href="#start">Get started</a>
 				<a href={REPOSITORY_URL}>GitHub</a>
 			</nav>
-			{account ? <Link to="/console" className="lp-button">Open console</Link> : <span className="lp-nav-auth"><Link to="/signin" className="lp-nav-signin">Sign in</Link><Link to="/signup" className="lp-button">Create account</Link></span>}
+			<ThemeToggle theme={theme} setTheme={setTheme} variant="icon" />
+			{account ? <Link to="/console" className="lp-button">Open console</Link> : <span className="lp-nav-auth"><Link to="/signin" className="lp-nav-signin">Sign in</Link><Link to="/signup" className="lp-button"><span className="lp-long">Create account</span><span className="lp-short">Sign up</span></Link></span>}
 		</header>
 
 		<main>
@@ -316,7 +319,7 @@ export default function Landing({ account }) {
 				</div>
 				<div className="lp-shots">
 					{SHOTS.map((shot, index) => <figure key={shot.src} className={index === 0 ? "is-main" : ""} data-reveal>
-						<div className="shot-crop"><img src={shot.src} width="1600" height="1000" alt={shot.alt} loading="lazy" decoding="async" /></div>
+						<div className="shot-crop"><img src={theme === "light" ? shot.src.replace(".webp", "-light.webp") : shot.src} width="1600" height="1000" alt={shot.alt} loading="lazy" decoding="async" /></div>
 						<figcaption>{shot.caption}</figcaption>
 					</figure>)}
 				</div>
