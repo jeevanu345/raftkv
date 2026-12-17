@@ -1,0 +1,24 @@
+# Cloudflare Tunnel mode: Cloudflare terminates HTTPS and cloudflared opens
+# an outbound-only connection from this server, so no web ports are opened.
+# Select it in .env:
+#   COMPOSE_FILE=compose.yml:compose.cloudflare.yml
+#   RAFTKV_SITE=:80
+#   CLOUDFLARE_TUNNEL_TOKEN=<token of a remotely managed tunnel>
+# In Cloudflare, route the tunnel's public hostname to http://web:80.
+services:
+  web:
+    ports: !reset []
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on: [web]
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

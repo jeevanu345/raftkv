@@ -16,6 +16,7 @@ Internet ──HTTPS──▶ web (Caddy) ── /                → dashboard
 |---|---|
 | `compose.yml` | Production stack, pulls published images |
 | `compose.local.yml` | Same stack built from this checkout, on `localhost:8088` |
+| `compose.cloudflare.yml` | Cloudflare Tunnel mode: no open web ports, Cloudflare serves HTTPS |
 | `node1-3.toml` | Node configs; the API listens on `0.0.0.0:8080` inside each container |
 | `Caddyfile` | HTTPS, dashboard files, `/nodes/<port>/api` routing |
 | `web.Dockerfile` | Builds the dashboard and bakes it into a Caddy image |
@@ -82,6 +83,30 @@ curl -s https://YOUR_DOMAIN/nodes/8080/api/status
 
 The status should show one leader and the same `leader_id` on all three
 nodes (`/nodes/8081/...`, `/nodes/8082/...`).
+
+## 4b. Cloudflare Tunnel mode (how raftkv.app runs)
+
+With the domain on Cloudflare, `cloudflared` connects out from the server
+and Cloudflare serves HTTPS, so the server opens no web ports (only SSH).
+
+1. Cloudflare → Zero Trust → Networks → Tunnels: create a tunnel and copy
+   its token.
+2. Add public hostnames `example.com` and `www.example.com`, both with
+   service `http://web:80`. Cloudflare creates the DNS records.
+3. On the server, use this `.env` instead of the one above:
+   ```bash
+   COMPOSE_FILE=compose.yml:compose.cloudflare.yml
+   RAFTKV_SITE=:80
+   CLOUDFLARE_TUNNEL_TOKEN=<token>
+   ```
+   and also copy `compose.cloudflare.yml` to `/opt/raftkv`. Keep `.env`
+   private (`chmod 600 .env`); the token lets anyone run your tunnel.
+4. `docker compose pull && docker compose up -d`. The firewall only needs
+   SSH; do not open 80 or 443.
+
+Recommended zone settings: Always Use HTTPS on, minimum TLS 1.2, a redirect
+rule from `www` to the bare domain, and a rate-limiting rule on `PUT` and
+`DELETE` under `/nodes/` (the free plan allows one).
 
 ## 5. Keep it running
 
