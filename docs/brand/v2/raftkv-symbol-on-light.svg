@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="RaftKV">
+  <title>RaftKV symbol</title>
+  <g transform="translate(6 10)">
+    <defs>
+      <linearGradient id="symbol-light-fold" gradientUnits="userSpaceOnUse" x1="68" y1="59" x2="76" y2="98">
+        <stop stop-color="#053B46"/>
+        <stop offset="1" stop-color="#00897F"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#symbol-light-fold)" d="M44 52H76L108 100H76Z"/>
+    <path fill="#00897F" d="M16 0H68A32 32 0 0 1 68 64H0L16 40H68A8 8 0 0 0 68 24H0Z M16 76H46L30 100H0Z"/>
+  </g>
+</svg>

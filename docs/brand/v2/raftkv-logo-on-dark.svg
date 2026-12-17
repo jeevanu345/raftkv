@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" width="720" height="180" role="img" aria-label="RaftKV">
+  <title>RaftKV</title>
+  <g transform="translate(31 24)">
+    <g transform="scale(1.32)">
+      <defs>
+        <linearGradient id="logo-on-dark-fold" gradientUnits="userSpaceOnUse" x1="68" y1="59" x2="76" y2="98">
+          <stop stop-color="#00767D"/>
+          <stop offset="1" stop-color="#36EAD2"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#logo-on-dark-fold)" d="M44 52H76L108 100H76Z"/>
+      <path fill="#36EAD2" d="M16 0H68A32 32 0 0 1 68 64H0L16 40H68A8 8 0 0 0 68 24H0Z M16 76H46L30 100H0Z"/>
+    </g>
+    <g transform="translate(184 17)" fill="#F5F9FA" fill-rule="evenodd">
+      <path d="M0 0H43C66 0 79 12.5 79 32.5C79 47 71 57.5 58.2 62L83.5 100H60L37 65H20V100H0ZM20 17.5V48H41C52.5 48 59 42.5 59 32.5C59 22.5 52.5 17.5 41 17.5Z"/>
+      <path transform="translate(90 0)" d="M4 49C6.5 33.5 19.6 24.5 38.2 24.5C59.3 24.5 70.5 35.3 70.5 53V100H52V90.5C47 97.5 38.6 101.6 27.4 101.6C11.6 101.6 1.9 93 1.9 79.5C1.9 65.3 12 57.8 30.8 55.7L51.6 53.3V51C51.6 43.5 46.9 39.2 37.8 39.2C29.9 39.2 24 42.7 22.6 49ZM51.6 66.2 35 68.3C25.2 69.5 21 72.5 21 78.4C21 83.9 25.6 87.2 33.1 87.2C43.8 87.2 51.6 80.7 51.6 71.2Z"/>
+      <path transform="translate(169 0)" d="M12 100V42H0V26H12V22C12 4.6 21.6-5 40-5H51V11H42.5C34.6 11 31.5 14.3 31.5 22V26H60V8H79.5V26H99V42H79.5V73C79.5 80.3 82.5 83.5 90.1 83.5H99V100H86.7C68.5 100 60 91.8 60 74.8V42H31.5V100Z"/>
+      <path transform="translate(283 0)" d="M0 0H20V45.5L60.5 0H85L45.5 43.7L87 100H62.7L31.9 57.8L20 71V100H0Z"/>
+      <path transform="translate(375 0)" d="M0 0H21.6L49.8 77.3L77.7 0H99L61.4 100H37.6Z"/>
+    </g>
+  </g>
+</svg>

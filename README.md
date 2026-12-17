@@ -1,55 +1,81 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/raftkv-logo-dark.png" />
-    <img src="docs/brand/raftkv-logo-light.png" alt="RaftKV — Raft-replicated key-value store" width="420" />
+    <img src="docs/brand/raftkv-logo-light.png" alt="RaftKV" width="380" />
   </picture>
 </p>
 
-<h1 align="center">RaftKV</h1>
-
 <p align="center">
-  <strong>A Raft-replicated key-value store in Rust, with a live operator console and a RESP2-compatible client subset.</strong>
+  <strong>A distributed key-value store in Rust, replicated with Raft consensus.</strong><br />
+  Three nodes, one log, a RESP2 endpoint, a JSON HTTP API, Prometheus metrics and a web console.
 </p>
 
 <p align="center">
+  <a href="https://raftkv.app"><img alt="Live demo: raftkv.app" src="https://img.shields.io/badge/live%20demo-raftkv.app-0f6e7d" /></a>
+  <a href="https://github.com/jeevanu345/raftkv/actions/workflows/ci.yml"><img alt="Verify RaftKV" src="https://github.com/jeevanu345/raftkv/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <img alt="Rust 1.75+" src="https://img.shields.io/badge/rust-1.75%2B-b7410e?logo=rust&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/console-React%2019%20%C2%B7%20Vite%208-2a7f8f?logo=react&logoColor=white" />
-  <img alt="Status 0.1.0 unreleased" src="https://img.shields.io/badge/status-0.1.0%20unreleased-8e6018" />
   <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-536a7b" />
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#the-operator-console">Console tour</a> ·
-  <a href="#what-is-implemented">What's implemented</a> ·
+  <a href="https://raftkv.app"><strong>Open the live cluster</strong></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="#the-operator-console">Console</a> ·
   <a href="#protocol-and-api">Protocol</a> ·
-  <a href="#workspace-and-reading-guide">Reading guide</a> ·
   <a href="#validation">Validation</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" alt="RaftKV operator console: cluster overview in light mode showing node 3 as leader in term 5, three reachable node APIs, commit index 20, and the three-node topology" width="100%" />
+  <a href="https://raftkv.app">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/homepage-dark.png" />
+      <img src="docs/screenshots/homepage.png" alt="The raftkv.app homepage: the headline 'Three nodes. One log.' around a live panel showing node 2 as leader in term 4, commit index 9 and all three nodes applied to index 9" width="100%" />
+    </picture>
+  </a>
 </p>
 
-RaftKV separates a deterministic consensus core from disk, networking, timers and client handling. Nodes replicate commands over gRPC, persist a CRC32C-framed log and hard state, and apply committed operations to a sled-backed KV store. The React console exposes real node diagnostics, replication progress, local data inspection and leader-routed mutations.
+RaftKV separates a deterministic consensus core from disk, networking, timers and client handling. Nodes replicate commands over gRPC, persist a CRC32C-framed log and hard state, and apply committed operations to a sled-backed key-value store. A public three-node cluster runs at **[raftkv.app](https://raftkv.app)**: the homepage shows its live state, accepts a write and reports when each node has applied it, and the operator console opens after you create a username.
 
 > [!NOTE]
-> **Status: 0.1.0, unreleased educational implementation.** Snapshot state transfer, transactional crash recovery, live membership administration and authentication remain unfinished. This is a platform for studying and extending distributed systems; review [PROJECT_REPORT.md](PROJECT_REPORT.md) for evidence and engineering priorities.
+> **Status: 0.1.0.** Snapshot state transfer, transactional crash recovery, online membership administration and authentication are not finished. [PROJECT_REPORT.md](PROJECT_REPORT.md) records feature maturity, validation evidence and the engineering roadmap.
+
+## Features
+
+| | |
+| --- | --- |
+| **Pre-vote elections** | A node checks that it could win before starting an election, and voters refuse while a leader lease is active, so a node returning from a partition does not unseat a healthy leader. |
+| **Automatic log repair** | Consistency checks on every append find divergent follower entries; the leader backs up and overwrites them. |
+| **Linearizable reads** | RESP reads use the read-index protocol with a quorum round and an apply barrier. HTTP reads are local and report their applied index. |
+| **Durable storage** | Segmented log files with `u32 length · u32 crc32c · payload` records, synced on append; torn tails are detected and truncated on restart. Term and vote are flushed before replying. |
+| **Redis-compatible protocol** | A RESP2 endpoint accepts `GET`, `SET`, `DEL`, `MGET`, `MSET`, `EXISTS`, `INCR`, `DECR`, `DBSIZE`, `FLUSHDB`, `PING`, `INFO`, `CLUSTER` and more; followers answer writes with `-MOVED`. |
+| **Built-in observability** | Prometheus counters and gauges per node (`raftkv_is_leader`, elections, proposals, storage health), a JSON status API and a web console. |
+| **Verified on every commit** | `cargo test`, Clippy with warnings as errors, rustfmt, deterministic simulations, a linearizability checker, live 4- and 5-node clusters and Playwright browser tests. |
+
+| Setting | Value |
+| --- | ---: |
+| Voting nodes in the demo | 3 |
+| Election timeout | 300 ms (randomised) |
+| Heartbeat interval | 50 ms |
+| Interfaces per node | gRPC · RESP · HTTP · metrics |
+| Rust crates in the workspace | 9 |
 
 ---
 
-## Quick start
+## Run it yourself
 
-**Prerequisites:** Rust stable (workspace minimum declaration: 1.75), Python 3 for launcher checks, Node.js 22.12 or newer with npm for the console, and macOS, Linux or WSL. The build vendors `protoc`. Use the current stable toolchain for the resolved dependencies.
+**Prerequisites:** Rust stable (workspace minimum 1.75), Python 3 for launcher checks, Node.js 22.12 or newer for the console, and macOS, Linux or WSL. The build vendors `protoc`.
 
 ```bash
+git clone https://github.com/jeevanu345/raftkv.git && cd raftkv
 cargo build --workspace --release
 ./scripts/run_cluster.sh --no-build      # starts three voters and waits for a leader
 npm --prefix ui ci
-npm --prefix ui run dev                  # console at http://127.0.0.1:5173
+npm --prefix ui run dev                  # site and console at http://127.0.0.1:5173
 ```
 
-Open [the operator console](http://127.0.0.1:5173). The launcher waits for all node APIs and a shared leader. Default node ports:
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173), create a username and open the console. Default node ports:
 
 | Node | Raft gRPC | RESP | Metrics | JSON API |
 | --- | ---: | ---: | ---: | ---: |
@@ -57,133 +83,110 @@ Open [the operator console](http://127.0.0.1:5173). The launcher waits for all n
 | 2 | 7002 | 6380 | 9102 | 8081 |
 | 3 | 7003 | 6381 | 9103 | 8082 |
 
-Find the leader, then use its RESP port in place of the example address:
+Find the leader, then use its RESP port:
 
 ```bash
 ./target/release/raftkv-cli --addr 127.0.0.1:6379 status
 ./target/release/raftkv-cli --addr 127.0.0.1:6379 members
 ./target/release/raftkv-cli --addr 127.0.0.1:6380 set greeting "hello raft"
 ./target/release/raftkv-cli --addr 127.0.0.1:6380 get greeting
+redis-cli -p 6380 GET greeting           # any Redis client works for basic commands
 ```
 
-The CLI returns RESP output and does not follow leader redirects automatically; a follower answers writes with `-MOVED`. `CLUSTER NODES` is an informational peer list, not a complete Redis Cluster discovery implementation.
+The CLI does not follow leader redirects; a follower answers writes with `-MOVED`. Stop the cluster with:
 
 ```bash
 ./scripts/stop_cluster.sh
 ```
 
-Logs, configs, PID files and data remain under `.run/` for restart. Pre-existing untracked or manual processes must be stopped by their own PIDs; the shutdown helper only stops processes it can identify as belonging to its run directory.
+Logs, configs, PID files and data stay under `.run/` for restart. The shutdown helper only stops processes it can identify as belonging to its run directory.
 
 ---
 
 ## The operator console
 
-The console is a local Vite app that proxies `/api` to each node's JSON API on loopback. Every number on screen is an **independent HTTP sample** from a node. The console says so wherever it matters, and never presents API reachability as proof of quorum. All screenshots below are light mode, captured at 2× (desktop) and 3× (mobile) from a real three-node cluster started with `./scripts/run_cluster.sh`, signed in with a local profile.
+Every number in the console is an independent HTTP sample from a node, and the console never presents API reachability as proof of quorum. Screenshots below are from the live [raftkv.app](https://raftkv.app) cluster, in light mode at 2× (desktop) and 3× (phone).
 
-### Sign in
+### Accounts
 
-A local operator profile (name and email) personalizes the workspace. It lives in the browser tab's session storage. **It is not API authentication**: node APIs remain unauthenticated.
-
-<p align="center">
-  <img src="docs/screenshots/welcome.png" alt="Welcome screen with the headline 'Your cluster. A clearer view.', an illustration of a leader replicating to two followers, and a local profile form" width="100%" />
-</p>
-
-### Home
-
-Reachable endpoints, the observed leader and term, the committed index, and one-click jumps into each node, the keyspace, replication and telemetry.
+An account is a username only. Creating one writes the key `account:<username>` through the current leader, so it is replicated like any other write; signing in reads it back. Accounts personalise the console and are **not API authentication**: node APIs stay unauthenticated, and the public demo rate-limits writes instead.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home pane: local cluster card with 3 of 3 endpoints reachable, node 3 leading in term 5, committed index 20, per-node endpoints, and shortcuts to the keyspace, replication and telemetry" width="100%" />
+  <img src="docs/screenshots/signup.png" alt="Create your account: a single username field beside the live cluster panel" width="100%" />
 </p>
 
-### Cluster overview
-
-Leadership, voting majority, commit and applied indices, the topology, sampled commit progression, and a state-integrity check. The check compares hashes only when the nodes' applied indices match.
-
-<details open>
-<summary><strong>Full page</strong></summary>
-<p align="center">
-  <img src="docs/screenshots/overview-full.png" alt="Full cluster overview: metrics row, topology cards for three nodes, consensus progress detail with commit sparkline, observed activity feed, state integrity with the shared state hash, and runtime boundaries" width="100%" />
-</p>
-</details>
-
-### Nodes & replication
-
-The node observation matrix, per-node consensus state, log and snapshot boundaries, read-only runtime configuration, and the leader's per-peer match and next indices. The **replicated log inspector** lists retained entries (index, term, kind and payload size) without exposing command values.
-
-<p align="center">
-  <img src="docs/screenshots/nodes.png" alt="Nodes and replication: observation matrix for nodes 1–3 showing roles, log and commit indices, applied lag, leader match and API round trip, followed by consensus state, log and snapshot, and runtime configuration panels" width="100%" />
-</p>
-
-<details>
-<summary><strong>Full page, including peer progress and the replicated log</strong></summary>
-<p align="center">
-  <img src="docs/screenshots/nodes-full.png" alt="Full nodes page including peer replication progress from the leader, membership and endpoints, the replicated log inspector with 20 entries, and the deterministic state fingerprint" width="100%" />
-</p>
-</details>
-
-### Keyspace explorer
-
-Browse and filter a node's **local applied state**, inspect a value with its source node and applied index, and propose a `SET` or `DELETE`. Mutations are always routed to the observed leader.
-
-<p align="center">
-  <img src="docs/screenshots/keyspace.png" alt="Keyspace explorer: seven keys listed from node 1, a write form routed to the observed leader, and the value inspector showing user:1001:name = Ada Lovelace" width="100%" />
-</p>
-
-### Telemetry & events
-
-Proposal and Raft send rates computed from runtime counter deltas, status-API latency, commit and applied progression, all ten runtime counters, and a filterable history of browser-observed events. The Prometheus endpoint and the bundled Grafana dashboard and alerts cover persistent monitoring.
-
-<p align="center">
-  <img src="docs/screenshots/telemetry.png" alt="Telemetry: commit and Raft send rates, status round trip and session samples, with commit, applied, latency and pending-proposal charts" width="100%" />
-</p>
-
-### Architecture report & runbook
-
-A source-grounded field guide: the request and effect pipeline, crate layers, the consensus invariant map, storage mechanics and known limitations. The runbook pane connects more node APIs and generates the commands for a fresh, larger cluster.
+### Home and cluster overview
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/architecture.png" alt="Architecture report: 'Consensus is a state machine. Everything else is an effect.', with the six-step request pipeline and architecture layers" /></td>
-    <td width="50%"><img src="docs/screenshots/connections.png" alt="Connections and runbook: connect a local node API form, observation settings, and the bootstrap plan for a larger fresh cluster" /></td>
+    <td width="50%"><img src="docs/screenshots/home.png" alt="Home: live cluster card with 3 of 3 nodes reachable, node 2 leading in term 4, per-node roles and next steps" /></td>
+    <td width="50%"><img src="docs/screenshots/overview.png" alt="Cluster overview: leadership, voting majority, commit and applied indices, topology cards with a log strip per node" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>Architecture report</sub></td>
+    <td align="center"><sub>Home</sub></td>
+    <td align="center"><sub>Cluster overview</sub></td>
+  </tr>
+</table>
+
+The overview shows leadership, voting majority, commit and applied indices, the topology and a state-integrity check. Each topology card carries a strip of that node's last 16 log indices, marked applied, committed, not yet committed or absent.
+
+### Nodes, keyspace and telemetry
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/nodes.png" alt="Nodes and replication: observation matrix with roles, log and commit indices, applied lag, leader match and API round trip" /></td>
+    <td width="50%"><img src="docs/screenshots/keyspace.png" alt="Keyspace explorer: keys read from one node's applied state, a write form routed to the leader and a value inspector" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Nodes & replication</sub></td>
+    <td align="center"><sub>Keyspace explorer</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/telemetry.png" alt="Telemetry: proposal and Raft send rates, status round trip, commit and applied progression charts" /></td>
+    <td width="50%"><img src="docs/screenshots/connections.png" alt="Connections and runbook: the live deployment's node gateways, observation settings and steps to run a cluster locally" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Telemetry & events</sub></td>
     <td align="center"><sub>Connections & runbook</sub></td>
   </tr>
 </table>
 
-### Keyboard, dark appearance and mobile
+The replicated log inspector lists retained entries (index, term, kind and payload size) without exposing values. Keyspace writes always go to the observed leader. Telemetry derives rates from runtime counter deltas; the Prometheus endpoint and the bundled Grafana dashboard cover persistent monitoring.
 
-<kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd> opens tool search, navigated with arrows, <kbd>Enter</kbd> and <kbd>Esc</kbd>. Every pane has a bookmarkable URL fragment. Light and dark appearances persist locally; the dark appearance uses neutral graphite grays with teal reserved for actions and leadership. Reduced-motion preferences are respected.
+### Architecture report, keyboard and appearance
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/command-menu.png" alt="Command menu filtered by 'rep', listing Nodes & replication, Architecture report and Connections & runbook" /></td>
-    <td width="50%"><img src="docs/screenshots/overview-dark.png" alt="Cluster overview in the graphite-gray dark appearance" /></td>
+    <td width="50%"><img src="docs/screenshots/architecture.png" alt="Architecture report: the request pipeline and architecture layers" /></td>
+    <td width="50%"><img src="docs/screenshots/command-menu.png" alt="Command menu filtered by 'rep'" /></td>
   </tr>
   <tr>
+    <td align="center"><sub>Architecture report</sub></td>
     <td align="center"><sub>Tool search (⌘K)</sub></td>
-    <td align="center"><sub>Dark appearance</sub></td>
   </tr>
 </table>
 
-The layout adapts down to 320px with no horizontal overflow, 40–44px touch targets, and a full-width navigation list.
+<kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd> opens tool search. Every pane has a bookmarkable URL fragment. Light and dark appearances persist locally, and reduced-motion preferences are respected. The layout adapts down to 320px with no horizontal overflow.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/screenshots/mobile-home.png" alt="Mobile home pane" /></td>
-    <td width="25%"><img src="docs/screenshots/mobile-overview.png" alt="Mobile cluster overview" /></td>
-    <td width="25%"><img src="docs/screenshots/mobile-keyspace.png" alt="Mobile keyspace explorer" /></td>
-    <td width="25%"><img src="docs/screenshots/mobile-navigation.png" alt="Mobile navigation drawer listing all seven panes, node reachability, appearance and the operator profile" /></td>
+    <td width="25%"><img src="docs/screenshots/mobile-homepage.png" alt="Homepage on a phone" /></td>
+    <td width="25%"><img src="docs/screenshots/mobile-home.png" alt="Console home on a phone" /></td>
+    <td width="25%"><img src="docs/screenshots/mobile-overview.png" alt="Cluster overview on a phone" /></td>
+    <td width="25%"><img src="docs/screenshots/mobile-keyspace.png" alt="Keyspace explorer on a phone" /></td>
   </tr>
   <tr>
+    <td align="center"><sub>Homepage</sub></td>
     <td align="center"><sub>Home</sub></td>
     <td align="center"><sub>Overview</sub></td>
     <td align="center"><sub>Keyspace</sub></td>
-    <td align="center"><sub>Navigation</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/screenshots/overview-dark.png" alt="Cluster overview in the graphite dark appearance" width="100%" />
+  <br /><sub>Dark appearance</sub>
+</p>
 
 ---
 
@@ -228,7 +231,14 @@ The RESP command surface includes `PING`, `ECHO`, `QUIT`, `INFO`, `CLUSTER NODES
 
 Expiry representation exists, but `TTL` returns `-1`, periodic replicated expiration ticks are not scheduled, and expiry replacement semantics need further work. Do not rely on Redis-equivalent TTL behavior.
 
-The local HTTP API serves status and data inspection; mutations require a leader. It validates JSON/percent-encoded UTF-8 keys and bounds HTTP request sizes. See [HOW_TO_RUN.md](HOW_TO_RUN.md) for endpoint examples and [ARCHITECTURE.md](ARCHITECTURE.md) for consistency boundaries.
+The HTTP API serves status and data inspection; mutations require a leader. It validates JSON/percent-encoded UTF-8 keys and bounds HTTP request sizes. See [ARCHITECTURE.md](ARCHITECTURE.md) for consistency boundaries.
+
+```bash
+curl -s http://127.0.0.1:8080/api/status                       # role, term, indices, peers
+curl -s -X PUT http://127.0.0.1:8081/api/keys/greeting \
+     -H 'content-type: application/json' -d '{"value":"hello"}'   # on the leader
+curl -s http://127.0.0.1:8082/api/keys/greeting                # local applied read
+```
 
 ## Workspace and reading guide
 
@@ -247,12 +257,12 @@ The local HTTP API serves status and data inspection; mutations require a leader
 
 | Document | What it answers |
 | --- | --- |
-| [HOW_TO_RUN.md](HOW_TO_RUN.md) | How to launch, connect, inspect, stop and troubleshoot |
+| [deploy/prod/README.md](deploy/prod/README.md) | The public deployment: Compose, Caddy, Cloudflare Tunnel |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, request flow, persistence and efficiency |
 | [RAFT_NOTES.md](RAFT_NOTES.md) | Consensus concepts mapped to source and invariants |
 | [PROJECT_REPORT.md](PROJECT_REPORT.md) | Feature maturity, confirmed validation and prioritized technical roadmap |
 | [CHANGELOG.md](CHANGELOG.md) | Delivered changes and remaining integration work |
-| [ui/README.md](ui/README.md) | Console usage, profile semantics and console tests |
+| [ui/README.md](ui/README.md) | Homepage, accounts, console usage and browser tests |
 
 ## Validation
 
@@ -265,14 +275,14 @@ python3 scripts/tests/live_cluster.py --nodes 4
 python3 scripts/tests/live_cluster.py --nodes 5
 npm --prefix ui test
 npm --prefix ui run build
-npm --prefix ui run test:e2e     # Playwright: sign-in, navigation, themes, writes, 320–1440px layouts
+npm --prefix ui run test:e2e     # Playwright: homepage, accounts, navigation, themes, writes, 320–1440px layouts
 ```
 
 The live integration suite uses real processes and covers election, replication, quorum reads, failover, isolated-leader read rejection, clean restarts, deletion and hash agreement. It is not a power-loss/partial-apply crash harness. The simulator exercises in-memory consensus schedules; `scripts/jepsen_run.sh` skips unless an external `JEPSEN_DIR` is provided.
 
 ## Deployment and limitations
 
-Docker Compose and Helm examples are available. Helm derives unique node IDs from StatefulSet ordinals and permits parallel peer bootstrap; render/live Kubernetes validation is still required. Client services distribute connections across followers as well as leaders, so client routing must handle leadership explicitly. Keep unauthenticated operator APIs on loopback or an authenticated restricted network.
+The public demo at [raftkv.app](https://raftkv.app) runs three voters as containers on one small VM behind Caddy and a Cloudflare Tunnel, with no open inbound web ports and writes rate-limited per visitor; [deploy/prod/README.md](deploy/prod/README.md) has the full setup. Docker Compose and Helm examples are also available. Helm derives unique node IDs from StatefulSet ordinals and permits parallel peer bootstrap; render/live Kubernetes validation is still required. Client services distribute connections across followers as well as leaders, so client routing must handle leadership explicitly. Keep unauthenticated operator APIs on loopback or an authenticated restricted network.
 
 Remaining priorities are transactional KV application and recovery, complete snapshots, robust online membership, full expiry semantics, security, and reproducible benchmarks/soak testing. Client timeout outcomes are ambiguous and retries are not exactly once. See the report before relying on the project for durable application data.
 

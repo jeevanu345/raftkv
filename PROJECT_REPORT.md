@@ -168,7 +168,7 @@ Build and tests validate what they execute. Docker Compose and Helm deployment a
 ## 10. Navigation and maintenance
 
 - [README.md](README.md): project overview and quick start.
-- [HOW_TO_RUN.md](HOW_TO_RUN.md): ports, commands, dashboard setup and troubleshooting.
+- [README.md](README.md#run-it-yourself): ports, commands and console setup; [deploy/prod/README.md](deploy/prod/README.md) for the public deployment.
 - [ARCHITECTURE.md](ARCHITECTURE.md): components, dataflow, persistence, complexity and security.
 - [RAFT_NOTES.md](RAFT_NOTES.md): source map and consensus reasoning.
 - [CHANGELOG.md](CHANGELOG.md): changes and unfinished integration work.

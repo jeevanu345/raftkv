@@ -142,6 +142,6 @@ Peer gRPC and RESP are plaintext. No complete authentication, ACL, TLS/mTLS, ten
 
 Docker Compose provides bridge-network examples with named peers and separate volumes. Helm derives unique IDs from pod ordinals via a CLI override, enables parallel pod bootstrap/not-ready peer DNS, and supplies an ephemeral data volume when persistence is disabled. Manifest rendering/live Kubernetes validation was not executed during this review. TCP probes establish socket availability, not Raft quorum or write readiness.
 
-See [PROJECT_REPORT.md](PROJECT_REPORT.md) for feature maturity, validation expectations and the prioritized engineering plan; [HOW_TO_RUN.md](HOW_TO_RUN.md) for reproducible commands.
+See [PROJECT_REPORT.md](PROJECT_REPORT.md) for feature maturity, validation expectations and the prioritized engineering plan; [README.md](README.md#run-it-yourself) for reproducible commands.
 
 Key count diagnostics use an in-memory atomic count initialized from sled at open and updated alongside successful key mutations, avoiding a full key scan on every status/metrics poll. Key listing still scans the local keyspace; cursor pagination remains a scaling improvement.

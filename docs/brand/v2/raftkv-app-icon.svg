@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="RaftKV">
+  <title>RaftKV app icon</title>
+  <path fill="#36EAD2" d="M50 0H110C126.8 0 135.2 0 144.4 4.7A25.6 25.6 0 0 1 155.3 15.6C160 24.8 160 33.2 160 50V110C160 126.8 160 135.2 155.3 144.4A25.6 25.6 0 0 1 144.4 155.3C135.2 160 126.8 160 110 160H50C33.2 160 24.8 160 15.6 155.3A25.6 25.6 0 0 1 4.7 144.4C0 135.2 0 126.8 0 110V50C0 33.2 0 24.8 4.7 15.6A25.6 25.6 0 0 1 15.6 4.7C24.8 0 33.2 0 50 0Z"/>
+  <g transform="translate(26 30)">
+    <defs>
+      <linearGradient id="icon-fold" gradientUnits="userSpaceOnUse" x1="68" y1="59" x2="76" y2="98">
+        <stop stop-color="#106059"/>
+        <stop offset="1" stop-color="#0B1419"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#icon-fold)" d="M44 52H76L108 100H76Z"/>
+    <path fill="#0B1419" d="M16 0H68A32 32 0 0 1 68 64H0L16 40H68A8 8 0 0 0 68 24H0Z M16 76H46L30 100H0Z"/>
+  </g>
+</svg>
