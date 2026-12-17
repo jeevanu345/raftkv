@@ -166,7 +166,14 @@ The replicated log inspector lists retained entries (index, term, kind and paylo
   </tr>
 </table>
 
-<kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd> opens tool search. Every pane has a bookmarkable URL fragment. Light and dark appearances persist locally, and reduced-motion preferences are respected. The layout adapts down to 320px with no horizontal overflow.
+<kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd> opens tool search. The sidebar collapses to an icon rail with <kbd>⌘</kbd> <kbd>B</kbd> / <kbd>Ctrl</kbd> <kbd>B</kbd> or its panel button, and resizes by dragging its edge (arrow keys on the focused edge, double-click to reset); the choice is remembered. Every pane has a bookmarkable URL fragment.
+
+The homepage, account pages and console share one light/dark switch. The new appearance sweeps in band by band from the point you clicked, and reduced-motion preferences turn the sweep off. The layout adapts down to 320px with no horizontal overflow.
+
+<p align="center">
+  <img src="docs/screenshots/sidebar-collapsed.png" alt="Cluster overview with the sidebar collapsed to an icon rail, leaving the full width for the topology and node log strips" width="100%" />
+  <br /><sub>Collapsed sidebar</sub>
+</p>
 
 <table>
   <tr>
