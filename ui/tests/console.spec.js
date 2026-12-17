@@ -1,15 +1,15 @@
 import { test, expect } from '@playwright/test';
 
-const profile = { name: 'Alex Morgan', email: 'alex@example.com' };
+const profile = { username: 'alex' };
 const panes = [['home', 'Home'], ['overview', 'Cluster overview'], ['nodes', 'Nodes & replication'], ['keys', 'Keyspace explorer'], ['telemetry', 'Telemetry & events'], ['report', 'Architecture report'], ['settings', 'Connections & runbook']];
 
 async function operator(page) {
-  await page.addInitScript(profile => sessionStorage.setItem('raftkv-operator-v1', JSON.stringify(profile)), profile);
+  await page.addInitScript(profile => localStorage.setItem('raftkv-account-v1', JSON.stringify(profile)), profile);
 }
 
-async function clusterApi(page, offline = false) {
+async function clusterApi(page, offline = false, extraKeys = []) {
   const writes = [];
-  const keys = new Map([['greeting', 'hello raft']]);
+  const keys = new Map([['greeting', 'hello raft'], ...extraKeys.map(key => [key, ''])]);
   const peers = [1, 2, 3].map(id => ({ id, voter: true, address: `127.0.0.1:${7000 + id}` }));
   await page.route('**/nodes/*/api/**', async route => {
     const request = route.request();
@@ -39,26 +39,50 @@ async function noOverflow(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
-test('local sign-in validates, survives reload, and clears on sign-out', async ({ page }) => {
-  await clusterApi(page, true);
-  await page.goto('/');
-  await expect(page).toHaveTitle('Welcome · RaftKV');
-  await page.getByRole('button', { name: 'Enter workspace' }).click();
-  await expect(page.getByRole('textbox', { name: 'Your name' })).toBeFocused();
-  await page.getByRole('textbox', { name: 'Your name' }).fill(profile.name);
-  await page.getByRole('textbox', { name: 'Email address' }).fill(profile.email);
-  await page.getByRole('button', { name: 'Enter workspace' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Alex.' })).toBeVisible();
+test('username accounts: create, sign in, survive reload, sign out', async ({ page }) => {
+  await clusterApi(page);
+  await page.goto('/console');
+  await expect(page).toHaveURL(/\/signin\?next=\/console$/);
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await expect(page).toHaveTitle('Create your account · RaftKV');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a username.');
+  await page.getByRole('textbox', { name: 'Username' }).fill('Alex');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/signin\?created=alex$/);
+  await expect(page.getByText('is committed on the cluster')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Username' })).toHaveValue('alex');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome, alex.' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Welcome, Alex.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome, alex.' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page).toHaveTitle('Welcome · RaftKV');
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Enter workspace' })).toBeVisible();
+  await expect(page).toHaveTitle('Sign in · RaftKV');
+  await page.getByRole('textbox', { name: 'Username' }).fill('nobody');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert')).toContainText('No account named nobody');
+  await page.goto('/signup');
+  await page.getByRole('textbox', { name: 'Username' }).fill('alex');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('alert')).toContainText('already taken');
+});
+
+test('homepage shows the live cluster and writes through the leader', async ({ page }) => {
+  const writes = await clusterApi(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Three nodes. One log.');
+  await expect(page.getByText('3 of 3 nodes online').first()).toBeVisible();
+  await page.getByRole('textbox', { name: 'Value' }).fill('hello from a test');
+  await page.getByRole('button', { name: 'Write', exact: true }).click();
+  await expect(page.getByText('Committed by node 1', { exact: false })).toBeVisible();
+  expect(writes).toEqual([{ id: 1, key: 'hello', value: 'hello from a test' }]);
+  await page.goto('about:blank');
+  await page.goto('/#keys');
+  await expect(page).toHaveURL(/\/signin\?next=\/console$/);
 });
 
 test('keyboard command menu searches, navigates, and restores focus', async ({ page }) => {
-  await operator(page); await clusterApi(page); await page.goto('/');
+  await operator(page); await clusterApi(page); await page.goto('/console');
   const trigger = page.locator('.workspace-search');
   await trigger.click();
   await expect(page.getByRole('searchbox')).toBeFocused();
@@ -75,23 +99,40 @@ test('keyboard command menu searches, navigates, and restores focus', async ({ p
   await expect(page.getByRole('dialog')).not.toBeVisible();
 });
 
+test('command menu reopens when the shortcut follows Escape before the close event fires', async ({ page }) => {
+  await operator(page); await clusterApi(page); await page.goto('/console');
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  // Both keys land in one task, so the dialog's queued close event cannot run between them.
+  await page.evaluate(async () => {
+    const settle = () => new Promise(resolve => queueMicrotask(resolve));
+    document.querySelector('#command-search').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle(); await settle();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+    await settle(); await settle();
+  });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('searchbox')).toBeFocused();
+});
+
 test('deep links and browser history keep navigation in sync', async ({ page }) => {
-  await operator(page); await clusterApi(page); await page.goto('/#nodes');
+  await operator(page); await clusterApi(page); await page.goto('/console#nodes');
   await expect(page.getByRole('heading', { name: 'Nodes & replication', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Keyspace explorer', exact: true }).click();
   await expect(page).toHaveURL(/#keys$/);
+  await expect(page.getByRole('heading', { name: 'Keyspace explorer', exact: true })).toBeFocused();
   await page.getByRole('link', { name: 'Skip to dashboard' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#content')).toBeFocused();
   await expect(page).toHaveURL(/#keys$/);
   await page.goBack();
   await expect(page.getByRole('link', { name: 'Nodes & replication', exact: true })).toHaveAttribute('aria-current', 'page');
-  await page.goto('/#unknown');
+  await page.goto('/console#unknown');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 });
 
 test('home reflects observations and selects the chosen node', async ({ page }) => {
-  await operator(page); await clusterApi(page); await page.goto('/');
+  await operator(page); await clusterApi(page); await page.goto('/console');
   await expect(page.getByText('Node APIs connected', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Node 3.*127.0.0.1:8082.*follower/ })).toBeVisible();
   await page.getByRole('button', { name: /Node 3.*127.0.0.1:8082.*follower/ }).click();
@@ -99,7 +140,7 @@ test('home reflects observations and selects the chosen node', async ({ page }) 
 });
 
 test('offline guidance, paused polling, and connection updates remain usable', async ({ page }) => {
-  await operator(page); await clusterApi(page, true); await page.goto('/');
+  await operator(page); await clusterApi(page, true); await page.goto('/console');
   await expect(page.getByRole('heading', { name: 'Bring your cluster online' })).toBeVisible();
   await page.getByRole('button', { name: 'Pause polling' }).click();
   await expect(page.getByText('Polling paused', { exact: true })).toBeVisible();
@@ -107,12 +148,12 @@ test('offline guidance, paused polling, and connection updates remain usable', a
   await page.getByLabel('Node ID', { exact: true }).fill('4');
   await expect(page.getByLabel('Local API port')).toHaveValue('8083');
   await page.getByRole('button', { name: 'Connect / update' }).click();
-  await expect(page.getByText('Monitoring node 4 through localhost:8083.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Monitoring node 4 through 127.0.0.1:8083.', { exact: false })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('raftkv-monitors-v1')).some(node => node.id === 4))).toBe(true);
 });
 
 test('key creation continues to target the observed leader', async ({ page }) => {
-  await operator(page); const writes = await clusterApi(page); await page.goto('/#keys');
+  await operator(page); const writes = await clusterApi(page); await page.goto('/console#keys');
   await page.getByRole('textbox', { name: 'Key', exact: true }).fill('ui:test');
   await page.getByRole('textbox', { name: 'Value', exact: true }).fill('readable console');
   await expect(page.getByRole('button', { name: 'Commit SET', exact: true })).toBeEnabled();
@@ -123,8 +164,16 @@ test('key creation continues to target the observed leader', async ({ page }) =>
   await expect(page.getByRole('cell', { name: 'ui:test', exact: true })).toBeVisible();
 });
 
+test('topology log strips describe each sampled log and empty keys cannot be inspected', async ({ page }) => {
+  await operator(page); await clusterApi(page, false, ['']); await page.goto('/console#overview');
+  for (const id of [1, 2, 3]) await expect(page.getByRole('img', { name: `Node ${id} log sample: last index 12, committed 12, applied 12`, exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Keyspace explorer', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'View greeting', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'View empty key', exact: true })).toBeDisabled();
+});
+
 test('theme persists and reduced motion disables page transitions', async ({ page }) => {
-  await operator(page); await clusterApi(page); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await operator(page); await clusterApi(page); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/console');
   await page.getByRole('button', { name: 'Light appearance' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
@@ -134,8 +183,8 @@ test('theme persists and reduced motion disables page transitions', async ({ pag
 
 test('narrow offline home handles long operator names and readable polling status', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.addInitScript(() => sessionStorage.setItem('raftkv-operator-v1', JSON.stringify({ name: 'A'.repeat(80), email: 'operator@example.com' })));
-  await clusterApi(page, true); await page.goto('/');
+  await page.addInitScript(() => localStorage.setItem('raftkv-account-v1', JSON.stringify({ username: 'a'.repeat(24) })));
+  await clusterApi(page, true); await page.goto('/console');
   await expect(page.getByText('No reachable node APIs', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Pause polling' }).click();
   await expect(page.getByText('Polling paused', { exact: true })).toBeVisible();
@@ -153,9 +202,11 @@ for (const width of [320, 390, 768, 1440]) {
     await clusterApi(page);
     await page.goto('/');
     await noOverflow(page);
-    await page.getByRole('textbox', { name: 'Your name' }).fill(profile.name);
-    await page.getByRole('textbox', { name: 'Email address' }).fill(profile.email);
-    await page.getByRole('button', { name: 'Enter workspace' }).click();
+    await page.goto('/signup');
+    await noOverflow(page);
+    await page.getByRole('textbox', { name: 'Username' }).fill(profile.username);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Sign in' }).click();
     for (const [pane, title] of panes) {
       if (width <= 760) await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
       await page.getByRole('link', { name: title, exact: true }).click();

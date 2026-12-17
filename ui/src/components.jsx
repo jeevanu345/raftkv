@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Check, ChevronRight, Copy, Crown, Radio, Server } from "lucide-react";
 import { number } from "./model.js";
+import { endpointLabel, isLocalDeployment } from "./env.js";
 
 const time = (value) => value ? new Date(value).toLocaleTimeString() : "—";
 const relative = (value) => value ? `${Math.max(0, Math.floor((Date.now() - value) / 1e3))}s ago` : "Never";
@@ -94,15 +95,19 @@ function CopyButton({ value, label = "Copy" }) {
   </button>;
 }
 function Sparkline({ history, field, label, color = "var(--accent)" }) {
+	const gradient = `spark-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 	const samples = history.filter((n) => Number.isFinite(n[field]));
-	if (samples.length < 2) return <div className="chart-empty">Collecting {label.toLowerCase()} samples…</div>;
+	if (samples.length < 2) return <div className="chart-empty"><span className="chart-empty-pulse" aria-hidden="true" />Collecting {label.toLowerCase()} samples…</div>;
 	const values = samples.map((n) => n[field]);
 	const min = Math.min(...values);
 	const max = Math.max(...values);
 	const start = samples[0].time;
 	const elapsed = samples.at(-1).time - start || 1;
 	const flat = max === min;
-	const points = samples.map((n) => `${((n.time - start) / elapsed * 600).toFixed(1)},${(flat ? 42 : 72 - (n[field] - min) / (max - min) * 60).toFixed(1)}`).join(" ");
+	const coords = samples.map((n) => [(n.time - start) / elapsed * 600, flat ? 42 : 72 - (n[field] - min) / (max - min) * 60]);
+	const points = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+	const area = `M${coords[0][0].toFixed(1)},84 L${points.replaceAll(" ", " L")} L${coords.at(-1)[0].toFixed(1)},84 Z`;
+	const last = coords.at(-1);
 	return <div className="sparkline">
     <div className={`chart-scale ${flat ? "flat" : ""}`}>
       {!flat && <span>
@@ -112,40 +117,83 @@ function Sparkline({ history, field, label, color = "var(--accent)" }) {
         {number(min)}
       </span>
     </div>
-    <svg
-      viewBox="0 0 600 84"
-      role="img"
-      aria-label={`${label}, ${values.length} observed samples, minimum ${min}, maximum ${max}`}
-      preserveAspectRatio="none">
-      <path d="M0 12H600 M0 72H600" className="chart-grid" />
-      <polyline points={points} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div className="sparkline-plot">
+      <svg
+        viewBox="0 0 600 84"
+        role="img"
+        aria-label={`${label}, ${values.length} observed samples, minimum ${min}, maximum ${max}`}
+        preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={color} stopOpacity=".24" />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 12H600 M0 42H600 M0 72H600" className="chart-grid" />
+        <path d={area} fill={`url(#${gradient})`} />
+        <polyline points={points} fill="none" stroke={color} strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span className="sparkline-head" style={{ left: `${last[0] / 6}%`, top: `${last[1] / 84 * 100}%`, background: color }} aria-hidden="true" />
+    </div>
     <div className="chart-times">
       <span>
         {time(start)}
       </span>
       <span>
-        {time(samples.at(-1).time)}
+        {number(values.at(-1))} latest · {time(samples.at(-1).time)}
       </span>
     </div>
   </div>;
 }
+const LOG_WINDOW = 16;
+function slotState(status, index) {
+	if (index < 1) return "void";
+	if (!status) return "unknown";
+	if (status.log?.first_index != null && index < status.log.first_index) return "snap";
+	if (index > (status.last_log_index ?? 0)) return "missing";
+	if (index <= (status.applied_index ?? 0)) return "applied";
+	if (index <= (status.commit_index ?? 0)) return "committed";
+	return "pending";
+}
+function LogStrip({ node, end }) {
+	const status = node.online ? node.status : null;
+	const first = end - LOG_WINDOW + 1;
+	const slots = Array.from({ length: LOG_WINDOW }, (_, offset) => slotState(status, first + offset));
+	const summary = status ? `Node ${node.id} log sample: last index ${status.last_log_index}, committed ${status.commit_index}, applied ${status.applied_index}` : `Node ${node.id} log unavailable`;
+	return <span className="log-window">
+    <span className={`log-strip ${status ? "" : "unknown"}`} role="img" aria-label={summary}>
+      {slots.map((state, offset) => <i key={offset} className={state} />)}
+    </span>
+    <span className="log-scale" aria-hidden="true"><span>#{number(Math.max(1, first))}</span><span>#{number(Math.max(1, end))}</span></span>
+  </span>;
+}
 function Topology({ observations, onSelect, selectedId }) {
-	if (!observations.length) return <Empty title="Waiting for node APIs">Start a node, then connect its local API in Connections & runbook.</Empty>;
-	return <div className="topology">
-    {observations.map((node) => <button
-      key={node.id}
-      className={`topology-node ${node.online ? node.status.role : "unavailable"} ${selectedId === node.id ? "selected" : ""}`}
-      onClick={() => onSelect(node.id)}
-      aria-pressed={selectedId === node.id}>
-      <span className="topology-node-head"><span className={`status-dot ${node.online ? "good" : "bad"}`} />Node {node.id}{node.online && node.status.role === "leader" ? <Crown size={16} /> : <Server size={16} />}</span>
-      <strong>
-        {node.online ? node.status.role : "Unavailable"}
-      </strong>
-      <span className="mono">:{node.port} <span>HTTP</span></span>
-      <span className="topology-meta">Term {node.online ? node.status.term : "—"}<span>Commit {node.online ? number(node.status.commit_index) : "—"}</span></span>
-    </button>)}
-  </div>;
+	if (!observations.length) return <Empty title="Waiting for node APIs">{isLocalDeployment() ? "Start a node, then connect its local API in Connections & runbook." : "The node APIs have not answered yet. They usually do within a few seconds."}</Empty>;
+	const end = Math.max(LOG_WINDOW, ...observations.filter((n) => n.online).map((n) => n.status.last_log_index ?? 0));
+	return <>
+    <div className="topology">
+      {observations.map((node) => <button
+        key={node.id}
+        className={`topology-node ${node.online ? node.status.role : "unavailable"} ${selectedId === node.id ? "selected" : ""}`}
+        onClick={() => onSelect(node.id)}
+        aria-pressed={selectedId === node.id}>
+        <span className="topology-node-head"><span className={`status-dot ${node.online ? "good" : "bad"}`} />Node {node.id}{node.online && node.status.role === "leader" ? <Crown size={15} aria-hidden="true" /> : <Server size={15} aria-hidden="true" />}</span>
+        <strong>
+          {node.online ? node.status.role : "Unavailable"}
+        </strong>
+        <span className="mono">:{node.port} <span>HTTP</span></span>
+        <LogStrip node={node} end={end} />
+        <span className="topology-meta">Term {node.online ? node.status.term : "—"}<span>Commit {node.online ? number(node.status.commit_index) : "—"}</span></span>
+      </button>)}
+    </div>
+    <div className="log-legend" aria-label="Log strip legend">
+      <span><i className="applied" />Applied</span>
+      <span><i className="committed" />Committed</span>
+      <span><i className="pending" />Not yet committed</span>
+      <span><i className="missing" />Not in this node’s log</span>
+      <span className="log-legend-note">Each strip is that node’s own sample of the last {LOG_WINDOW} indices.</span>
+    </div>
+  </>;
 }
 function NodeTable({ observations, reference, onSelect, selectedId }) {
 	return <div className="table-scroll">
@@ -169,7 +217,7 @@ function NodeTable({ observations, reference, onSelect, selectedId }) {
 		return <tr key={node.id} className={selectedId === node.id ? "selected-row" : ""}>
           <td>
             <button className="text-button" onClick={() => onSelect(node.id)}>Node {node.id} <ChevronRight size={13} /></button>
-            <small>127.0.0.1:{node.port}</small>
+            <small>{endpointLabel(node.port)}</small>
           </td>
           <td>
             <Pill tone={node.online ? status.role === "leader" ? "accent role" : "role" : "bad role"}>
@@ -210,14 +258,14 @@ function EventList({ events, compact = false }) {
 	const [filter, setFilter] = useState("all");
 	const visible = (filter === "all" ? events : events.filter((e) => e.kind === filter)).slice(0, compact ? 5 : 100);
 	return <>
-    {!compact && <div className="segmented" aria-label="Filter event history">
+    {!compact && <div className="segmented" role="group" aria-label="Filter event history">
       {[
 		"all",
 		"consensus",
 		"operation",
 		"warning",
 		"recovery"
-	].map((kind) => <button key={kind} className={filter === kind ? "active" : ""} onClick={() => setFilter(kind)}>
+	].map((kind) => <button key={kind} className={filter === kind ? "active" : ""} aria-pressed={filter === kind} onClick={() => setFilter(kind)}>
         {kind}
       </button>)}
     </div>}

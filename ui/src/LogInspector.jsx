@@ -13,6 +13,7 @@ export default function LogInspector({ monitor }) {
 	useEffect(() => {
 		setLog(null);
 		setError("");
+		setLoading(false);
 		if (!online || !port) return;
 		const controller = new AbortController();
 		let active = true;

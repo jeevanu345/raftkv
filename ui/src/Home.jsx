@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, ArrowRight, BookOpen, Check, ChevronRight, Copy, Crown, KeyRound, Network, Server, Settings2, Terminal, TriangleAlert } from "lucide-react";
 import { EventList, Pill, time } from "./components.jsx";
 import { number } from "./model.js";
+import { clusterLabel, endpointLabel, isLocalDeployment } from "./env.js";
 import "./home.css";
 
 const TOOLS = [
@@ -45,7 +46,8 @@ export default function Home({ summary, observations = [], monitors = [], events
   const hasWarning = !!(summary?.conflictingLeaders || summary?.hashMismatch || (online.length && (!leader || online.length < monitors.length)));
   const status = pending ? "Checking node APIs" : offline ? "No reachable node APIs" : hasWarning ? "Review cluster observations" : "Node APIs connected";
   const tone = pending ? "" : offline || hasWarning ? "warn" : "good";
-  const name = (user?.name || user?.displayName || user?.email?.split("@")[0] || "").trim().split(/\s+/)[0];
+  const name = (user?.username || "").trim();
+  const local = isLocalDeployment();
   const endpoints = monitors.length ? monitors : observations;
   const visibleEndpoints = endpoints.slice(0, 6);
 
@@ -53,7 +55,7 @@ export default function Home({ summary, observations = [], monitors = [], events
     <section className="home-welcome" aria-labelledby="home-welcome-title">
       <div>
         <h2 id="home-welcome-title">Welcome{name ? `, ${name}` : " to your workspace"}.</h2>
-        <p>Your local cluster, a little clearer. Connect, inspect, and follow the state of your data.</p>
+        <p>{local ? "Your local cluster, a little clearer. Connect, inspect, and follow the state of your data." : "Three RaftKV nodes are running behind this page. Inspect them, write a key, and watch it replicate."}</p>
       </div>
       <button className="button" onClick={() => onNavigate("settings")}><Settings2 size={15} />Manage connections</button>
     </section>
@@ -61,8 +63,8 @@ export default function Home({ summary, observations = [], monitors = [], events
     <section className={`home-cluster ${tone}`} aria-labelledby="home-cluster-title">
       <div className="home-cluster-heading">
         <div className="home-cluster-intro">
-          <div className="home-title-row"><h2 id="home-cluster-title">Local cluster</h2><Pill tone={tone}><span className={`status-dot ${tone}`} />{status}</Pill></div>
-          <p>{pending ? "Waiting for the first status response from your configured endpoints." : offline ? "Start a local cluster or check the API ports in your connections." : "Independent node samples from your configured local API endpoints."}</p>
+          <div className="home-title-row"><h2 id="home-cluster-title">{clusterLabel()}</h2><Pill tone={tone}><span className={`status-dot ${tone}`} />{status}</Pill></div>
+          <p>{pending ? "Waiting for the first status response from your configured endpoints." : offline ? (local ? "Start a local cluster or check the API ports in your connections." : "The cluster is not answering. Its containers restart automatically; try again in a minute.") : "Independent samples from each node’s own API."}</p>
         </div>
         <button className="text-button home-cluster-open" onClick={() => onNavigate("overview")}>Cluster overview<ArrowRight size={15} /></button>
       </div>
@@ -85,7 +87,7 @@ export default function Home({ summary, observations = [], monitors = [], events
             onNavigate("nodes");
           }} title={`Inspect node ${endpoint.id}`}>
             <Server size={15} aria-hidden="true" />
-            <span><strong>Node {endpoint.id}</strong><code>127.0.0.1:{endpoint.port}</code></span>
+            <span><strong>Node {endpoint.id}</strong><code>{endpointLabel(endpoint.port)}</code></span>
             <span className={`home-endpoint-state ${node?.online ? "good" : node ? "warn" : ""}`}>{node?.online ? node.status?.role || "reachable" : node ? "unreachable" : "checking"}</span>
           </button>;
         })}
@@ -96,25 +98,29 @@ export default function Home({ summary, observations = [], monitors = [], events
       {(summary?.conflictingLeaders || summary?.hashMismatch) && <div className="home-cluster-warning"><TriangleAlert size={15} /><p>{summary.conflictingLeaders ? "Multiple nodes reported leadership in the same term. Review the independent samples in cluster overview." : "Different state hashes were observed at equal applied indices. Review the node samples in cluster overview."}</p></div>}
     </section>
 
-    <section className="home-tools" aria-labelledby="home-tools-title">
-      <div className="home-section-heading"><h2 id="home-tools-title">Your next move</h2><span>Tools for understanding your cluster</span></div>
-      <div className="home-tool-grid">
-        {TOOLS.map(({ pane, icon: Icon, title, description, label }) => <button className="home-tool" key={pane} onClick={() => onNavigate(pane)}>
-          <span className="home-tool-title"><Icon size={17} aria-hidden="true" />{title}</span><span className="home-tool-description">{description}</span><span className="home-tool-action">{label}<ArrowRight size={14} aria-hidden="true" /></span>
-        </button>)}
-      </div>
-    </section>
-
-    <div className="home-bottom-grid">
+    <div className="home-columns">
       <section className="panel home-activity" aria-labelledby="home-activity-title">
         <div className="panel-heading"><div><h2 id="home-activity-title">Recent activity</h2><p>Observed transitions and actions in this browser.</p></div><button className="text-button" aria-label="View all recent activity" onClick={() => onNavigate("telemetry")}>View all<ChevronRight size={14} aria-hidden="true" /></button></div>
-        {events.length ? <EventList events={events.slice(0, 4)} compact /> : <div className="home-empty-activity"><Activity size={22} aria-hidden="true" /><div><strong>No activity observed yet</strong><p>Node connections, elections, and key operations appear here as you work.</p></div></div>}
+        {events.length ? <EventList events={events.slice(0, 5)} compact /> : <div className="home-empty-activity"><Activity size={20} aria-hidden="true" /><div><strong>No activity observed yet</strong><p>Node connections, elections, and key operations appear here as you work.</p></div></div>}
       </section>
 
-      <section className="panel home-guide" aria-labelledby="home-guide-title">
-        <div className="panel-heading"><div><h2 id="home-guide-title">{offline ? "Bring your cluster online" : "Know what you’re observing"}</h2><p>{offline ? "A quick start from the repository root." : "A short path from signals to understanding."}</p></div>{offline ? <Terminal size={18} /> : <BookOpen size={18} />}</div>
-        {offline ? <div className="home-startup"><p>Start the default three-node cluster. The launcher builds the server and waits for a leader.</p><Command value="./scripts/run_cluster.sh" /><p className="home-startup-note">Requires Rust stable and Python 3. If a cluster is already running, check its API port in connections.</p><button className="text-button" onClick={() => onNavigate("settings")}>Open connections & runbook<ArrowRight size={14} /></button></div> : <div className="home-guide-links"><button onClick={() => onNavigate("report")}><span><strong>How RaftKV works</strong><small>Consensus, storage, and current trade-offs</small></span><ChevronRight size={16} /></button><button onClick={() => onNavigate("settings")}><span><strong>Plan a larger local cluster</strong><small>Endpoint settings and a step-by-step runbook</small></span><ChevronRight size={16} /></button></div>}
-      </section>
+      <div className="home-stack">
+        <section className="panel home-tools" aria-labelledby="home-tools-title">
+          <div className="panel-heading"><div><h2 id="home-tools-title">Your next move</h2><p>Tools for understanding your cluster.</p></div></div>
+          <div className="home-tool-list">
+            {TOOLS.map(({ pane, icon: Icon, title, description, label }) => <button className="home-tool" key={pane} onClick={() => onNavigate(pane)}>
+              <span className="home-tool-icon" aria-hidden="true"><Icon size={17} /></span>
+              <span className="home-tool-text"><span className="home-tool-title">{title}</span><span className="home-tool-description">{description}</span></span>
+              <span className="home-tool-action">{label}<ArrowRight size={14} aria-hidden="true" /></span>
+            </button>)}
+          </div>
+        </section>
+
+        <section className="panel home-guide" aria-labelledby="home-guide-title">
+          <div className="panel-heading"><div><h2 id="home-guide-title">{offline && local ? "Bring your cluster online" : "Know what you’re observing"}</h2><p>{offline && local ? "A quick start from the repository root." : "A short path from signals to understanding."}</p></div>{offline && local ? <Terminal size={18} aria-hidden="true" /> : <BookOpen size={18} aria-hidden="true" />}</div>
+          {offline && local ? <div className="home-startup"><p>Start the default three-node cluster. The launcher builds the server and waits for a leader.</p><Command value="./scripts/run_cluster.sh" /><p className="home-startup-note">Requires Rust stable and Python 3. If a cluster is already running, check its API port in connections.</p><button className="text-button" onClick={() => onNavigate("settings")}>Open connections & runbook<ArrowRight size={14} /></button></div> : <div className="home-guide-links"><button onClick={() => onNavigate("report")}><span><strong>How RaftKV works</strong><small>Consensus, storage, and current trade-offs</small></span><ChevronRight size={16} aria-hidden="true" /></button><button onClick={() => onNavigate("settings")}><span><strong>{local ? "Plan a larger local cluster" : "Run RaftKV yourself"}</strong><small>{local ? "Endpoint settings and a step-by-step runbook" : "Clone, build and start three nodes on your machine"}</small></span><ChevronRight size={16} aria-hidden="true" /></button></div>}
+        </section>
+      </div>
     </div>
   </div>;
 }

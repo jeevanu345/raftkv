@@ -1,3 +1,4 @@
+import { endpointLabel } from "./env.js";
 export const HISTORY_LIMIT = 120;
 export const EVENT_LIMIT = 100;
 export const DEFAULT_MONITORS = [{
@@ -98,7 +99,7 @@ export function observationEvents(previous, next, time) {
 			node: node.id,
 			kind: node.online ? "recovery" : "warning",
 			title: node.online ? `Node ${node.id} API reachable` : `Node ${node.id} API unavailable`,
-			detail: node.online ? `Observed through localhost:${node.port}` : node.error
+			detail: node.online ? `Observed through ${endpointLabel(node.port)}` : node.error
 		});
 		if (node.online && old?.online && old.status) {
 			if (old.status.role !== node.status.role) events.push({

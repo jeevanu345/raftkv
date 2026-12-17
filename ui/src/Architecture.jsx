@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowDownToLine, BookOpen, ChevronRight, FileJson, TriangleAlert } from "lucide-react";
 
-import { download, Pill, Panel } from "./components.jsx";
+import { download, Panel } from "./components.jsx";
 const ARCHITECTURE_LAYERS = [
 	[
 		"Client protocols",
@@ -67,7 +67,7 @@ const INVARIANTS = [
 	]
 ];
 const LIMITATIONS = [
-	["Security boundary", "No completed TLS/mTLS, ACL, or client authentication. Keep the operator API and Vite gateway on localhost."],
+	["Security boundary", "No completed TLS/mTLS, ACL, or client authentication. Keep node APIs on loopback or a private network; the public demo exposes only proxied, rate-limited HTTP."],
 	["Online membership", "Core joint consensus exists; a complete administration API and safe orchestration workflow remain unfinished."],
 	["Snapshot transfer", "Runtime KV snapshot state transfer is incomplete. Core and storage snapshot primitives exist; full recovery and streaming chunk transfer remain future work."],
 	["Protocol coverage", "RESP2 codec and a Redis command subset. RESP3 negotiation and full Redis behavioral compatibility are not implemented."],

@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-react";
 import { validateMonitor } from "./model.js";
 
 import { Panel, Metric, Detail, CodeBlock } from "./components.jsx";
+import { endpointLabel, isLocalDeployment, REPOSITORY_URL } from "./env.js";
 function Connections({ monitors, setMonitors, observations, interval, setIntervalMs, refresh, setNotice }) {
 	const [id, setId] = useState("4");
 	const [port, setPort] = useState("8083");
@@ -29,12 +30,13 @@ function Connections({ monitors, setMonitors, observations, interval, setInterva
 		}].sort((a, b) => a.id - b.id));
 		setError("");
 		refresh();
-		setNotice(`Monitoring node ${id} through localhost:${port}. This changes console connections only.`);
+		setNotice(`Monitoring node ${id} through ${endpointLabel(port)}. This changes console connections only.`);
 	};
 	const command = `./scripts/run_cluster.sh --nodes ${count} --run-dir .run-${count}`;
+	const local = isLocalDeployment();
 	return <>
     <div className="two-columns">
-      <Panel title="Connect a local node API" subtitle="Connect an existing process. This does not create a process or change Raft voting membership.">
+      {local ? <Panel title="Connect a local node API" subtitle="Connect an existing process. This does not create a process or change Raft voting membership.">
         <form className="connection-form" onSubmit={add}>
           <label>Node ID<input
               type="number"
@@ -77,7 +79,28 @@ function Connections({ monitors, setMonitors, observations, interval, setInterva
           </div>;
 	})}
         </div>
-      </Panel>
+      </Panel> : <Panel title="This deployment" subtitle="Three RaftKV voters run as separate containers on one small cloud VM, on a private network.">
+        <div className="connection-list">
+          {monitors.map((n) => {
+		const observed = observations.find((o) => o.id === n.id);
+		return <div key={n.id}>
+            <span className={`status-dot ${observed?.online ? "good" : "bad"}`} />
+            <strong>Node {n.id}</strong>
+            <code>{endpointLabel(n.port)}</code>
+            <span className="muted">{observed?.online ? observed.status?.role : "unreachable"}</span>
+          </div>;
+	})}
+        </div>
+        <Detail
+          rows={[
+		["Voters", "3 (majority of 2)"],
+		["Public surface", "HTTPS through a Cloudflare Tunnel"],
+		["Node APIs", "/nodes/8080-8082/api, proxied by Caddy"],
+		["Raft, RESP and metrics ports", "Private network only"],
+		["Write rate limit", "20 writes per 10 s per visitor"]
+	]} />
+        <p className="muted inset">Anyone can write to this demo, so treat every key as public. To try failures, elections and larger clusters, run RaftKV on your own machine with the runbook below.</p>
+      </Panel>}
       <Panel title="Observation settings" subtitle="Settings apply to this browser session. Node connections persist locally.">
         <label className="setting-field">Refresh interval<select value={interval} onChange={(e) => setIntervalMs(Number(e.target.value))}>
             {[
@@ -96,14 +119,15 @@ function Connections({ monitors, setMonitors, observations, interval, setInterva
 		["Event retention", "100 browser events"],
 		["Key value exports", "Excluded from diagnostics"],
 		["HTTP read consistency", "Local"],
-		["Vite gateway bind", "127.0.0.1"]
+		local ? ["Vite gateway bind", "127.0.0.1"] : ["Node gateway", "Same-origin /nodes/<port>/api"]
 	]} />
         <p className="muted inset">API observations are asynchronous. A reachable HTTP endpoint does not prove that Raft messages can reach peers or that a voting majority is available.</p>
       </Panel>
     </div>
     <Panel
-      title="Bootstrap a larger fresh cluster"
-      subtitle="Run these commands in a terminal from the repository root. This creates a new initial configuration, not an online membership change.">
+      title={local ? "Bootstrap a larger fresh cluster" : "Run a cluster on your own machine"}
+      subtitle={local ? "Run these commands in a terminal from the repository root. This creates a new initial configuration, not an online membership change." : "Requires Rust stable, Python 3 and Node 22. Everything runs on loopback ports."}>
+      {!local && <CodeBlock value={`git clone ${REPOSITORY_URL}.git && cd raftkv`} />}
       <div className="bootstrap-plan">
         <label>Initial voter count<select value={count} onChange={(e) => setCount(Number(e.target.value))}>
             {[
@@ -118,11 +142,11 @@ function Connections({ monitors, setMonitors, observations, interval, setInterva
         <Metric label="Unavailable voters tolerated" value={Math.floor((count - 1) / 2)} detail="With a communicating majority remaining" />
       </div>
       <ol className="runbook">
-        <li>
+        {local && <li>
           <strong>Stop the existing default cluster to free its ports.</strong>
           <CodeBlock value="./scripts/stop_cluster.sh" />
           <p>For a custom run directory, stop that directory’s cluster. Different data directories still share the default port ranges.</p>
-        </li>
+        </li>}
         <li>
           <strong>Generate and start a fresh initial configuration.</strong>
           <CodeBlock value={command} />
@@ -173,7 +197,7 @@ function Connections({ monitors, setMonitors, observations, interval, setInterva
       </div>
     </Panel>
     <div className="two-columns">
-      <Panel title="Default endpoint plan" subtitle="Node IDs are generated consecutively by the local launcher.">
+      <Panel title="Default endpoint plan" subtitle={local ? "Node IDs are generated consecutively by the local launcher." : "Ports the launcher assigns when you run RaftKV yourself."}>
         <Detail
           rows={[
 		["Raft gRPC", "7000 + node ID"],

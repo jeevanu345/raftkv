@@ -30,6 +30,7 @@ function Keyspace({ observations, leaders, selectedId, onSelect, refresh, append
 		setMeta(null);
 		setPage(0);
 		setError("");
+		setLoading(false);
 		if (!currentPort || !online) {
 			setError("Selected node API is unavailable. Choose a reachable node.");
 			return;
@@ -160,7 +161,7 @@ function Keyspace({ observations, leaders, selectedId, onSelect, refresh, append
                   {item.editable ? "UTF-8" : "Binary / hex"}
                 </td>
                 <td>
-                  <button className="small" disabled={!item.editable || busy} onClick={() => inspect(item)}>View</button>
+                  <button className="small" disabled={!item.editable || !item.bytes || busy} onClick={() => inspect(item)} aria-label={`View ${item.text || "empty key"}`}>View</button>
                 </td>
               </tr>)}
             </tbody>
@@ -218,7 +219,7 @@ function Keyspace({ observations, leaders, selectedId, onSelect, refresh, append
 		["Value bytes (UTF-8 rendering)", inspected.value == null ? "Missing key" : formatBytes(new TextEncoder().encode(inspected.value).length)]
 	]} />
             <pre className="value-preview">
-              {inspected.value === null ? "(key no longer exists)" : inspected.value}
+              {inspected.value == null ? "(key no longer exists)" : inspected.value}
             </pre>
             <div className="button-row">
               <button className="small" onClick={() => {

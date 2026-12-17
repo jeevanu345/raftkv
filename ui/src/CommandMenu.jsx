@@ -14,8 +14,14 @@ export default function CommandMenu({ open, onClose, panes, onNavigate }) {
     } else if (!open && dialog.current.open) dialog.current.close();
   }, [open]);
 
+  // The native close event is queued, so a shortcut pressed right after closing could see stale
+  // open state. Report our own closes synchronously and ignore a late event once reopened.
+  const dismiss = () => {
+    if (dialog.current.open) dialog.current.close();
+    onClose();
+  };
   const moveFocus = (event) => {
-    if (event.key === "Escape") { event.preventDefault(); dialog.current.close(); return; }
+    if (event.key === "Escape") { event.preventDefault(); dismiss(); return; }
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
     const buttons = [...dialog.current.querySelectorAll(".command-result")];
     if (!buttons.length) return;
@@ -25,16 +31,15 @@ export default function CommandMenu({ open, onClose, panes, onNavigate }) {
     buttons[next].focus();
   };
   const choose = id => {
-    dialog.current.close();
+    dismiss();
     onNavigate(id);
-    onClose();
   };
 
-  return <dialog ref={dialog} className="command-dialog" aria-labelledby="command-title" onClose={onClose} onClick={event => { if (event.target === dialog.current) dialog.current.close(); }} onKeyDown={moveFocus}>
+  return <dialog ref={dialog} className="command-dialog" aria-labelledby="command-title" onClose={() => { if (!dialog.current.open) onClose(); }} onClick={event => { if (event.target === dialog.current) dismiss(); }} onKeyDown={moveFocus}>
     <div className="command-heading">
       <Search size={20} aria-hidden="true" />
       <h2 id="command-title">Go to a tool</h2>
-      <button className="icon-button" onClick={() => dialog.current.close()} aria-label="Close navigation"><X size={18} /></button>
+      <button className="icon-button" onClick={dismiss} aria-label="Close navigation"><X size={18} /></button>
     </div>
     <label className="sr-only" htmlFor="command-search">Search pages and tools</label>
     <input id="command-search" name="navigation-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search pages and tools…" autoComplete="off" onKeyDown={event => {
