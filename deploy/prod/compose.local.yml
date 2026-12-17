@@ -1,0 +1,24 @@
+# Local rehearsal of the production stack, built from this checkout.
+# Run from deploy/prod:
+#   RAFTKV_SITE=:80 docker compose -f compose.yml -f compose.local.yml up -d --build
+# then open http://localhost:8088. BUILD_JOBS caps Rust compile parallelism.
+services:
+  node1:
+    image: raftkv-server:local
+    build: &server
+      context: ../..
+      args:
+        BUILD_JOBS: ${BUILD_JOBS:-2}
+  node2:
+    image: raftkv-server:local
+    build: *server
+  node3:
+    image: raftkv-server:local
+    build: *server
+  web:
+    image: raftkv-web:local
+    build:
+      context: ../..
+      dockerfile: deploy/prod/web.Dockerfile
+    ports: !override
+      - "127.0.0.1:8088:80"

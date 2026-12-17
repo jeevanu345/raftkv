@@ -1,0 +1,48 @@
+# Public entry point for the RaftKV demo.
+#
+# RAFTKV_SITE is the address Caddy serves:
+#   raftkv.example.com  -> automatic HTTPS (Let's Encrypt), HTTP redirects to it
+#   :80                 -> plain HTTP, for local testing only
+#
+# The dashboard calls /nodes/<api-port>/api/... (in development the Vite
+# server handles this). Here each port maps to one node on the private Docker
+# network; every node listens on 8080 inside its own container.
+{
+	admin off
+}
+
+{$RAFTKV_SITE} {
+	encode zstd gzip
+
+	# The node API rejects bodies over 128 KiB; stop larger ones at the edge.
+	request_body {
+		max_size 256KB
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		-Server
+	}
+
+	handle_path /nodes/8080/* {
+		reverse_proxy node1:8080
+	}
+	handle_path /nodes/8081/* {
+		reverse_proxy node2:8080
+	}
+	handle_path /nodes/8082/* {
+		reverse_proxy node3:8080
+	}
+	handle /nodes/* {
+		header Content-Type application/json
+		respond `{"error":"This demo runs nodes on API ports 8080-8082 only."}` 404
+	}
+
+	handle {
+		root * /srv/ui
+		try_files {path} /index.html
+		file_server
+	}
+}

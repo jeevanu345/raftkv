@@ -1,0 +1,70 @@
+# Production stack: three RaftKV nodes plus Caddy, on one server.
+#
+#   cp .env.example .env    # then set RAFTKV_SITE to your domain
+#   docker compose pull && docker compose up -d
+#
+# Only the web service publishes ports. The nodes' Raft, RESP, metrics and
+# API ports stay on the private network. Docker-published ports bypass ufw,
+# so never add `ports:` to a node.
+name: raftkv
+
+x-node: &node
+  image: ${RAFTKV_IMAGE:-ghcr.io/jeevanu345/raftkv-server:latest}
+  restart: unless-stopped
+  mem_limit: 256m
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  node1:
+    <<: *node
+    environment:
+      RAFTKV_CONFIG: /etc/raftkv/node.toml
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ./node1.toml:/etc/raftkv/node.toml:ro
+      - node1-data:/data
+
+  node2:
+    <<: *node
+    environment:
+      RAFTKV_CONFIG: /etc/raftkv/node.toml
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ./node2.toml:/etc/raftkv/node.toml:ro
+      - node2-data:/data
+
+  node3:
+    <<: *node
+    environment:
+      RAFTKV_CONFIG: /etc/raftkv/node.toml
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ./node3.toml:/etc/raftkv/node.toml:ro
+      - node3-data:/data
+
+  web:
+    image: ${RAFTKV_WEB_IMAGE:-ghcr.io/jeevanu345/raftkv-web:latest}
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
+    depends_on: [node1, node2, node3]
+    environment:
+      RAFTKV_SITE: ${RAFTKV_SITE:?Set RAFTKV_SITE in .env (your domain)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:
+  caddy-data:
+  caddy-config:

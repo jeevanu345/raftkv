@@ -1,0 +1,17 @@
+# Keep the Docker build context small: only sources the images compile.
+.git
+target
+**/node_modules
+ui/dist
+ui/test-results
+ui/playwright-report
+.run
+.run-*
+.playwright-mcp
+.taste-skill
+.21st
+docs
+grafana
+helm
+scripts
+**/.DS_Store
